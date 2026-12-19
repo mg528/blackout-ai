@@ -438,16 +438,14 @@
       }
 
       function renderFormattedText(text) {
-        const parts = text.split(/(```[sS]*?```)/g);
+        const parts = text.split(/(```[\s\S]*?```)/g);
         return parts
           .map((part) => {
             if (part.startsWith("```") && part.endsWith("```")) {
-              const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]+
-/, "");
+              const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, "");
               return "<pre><code>" + escapeHtml(inner) + "</code></pre>";
             }
-            return escapeHtml(part).replace(/`([^`
-]+)`/g, "<code>$1</code>");
+            return escapeHtml(part).replace(/\`([^\`\n]+)\`/g, "<code>$1</code>");
           })
           .join("");
       }

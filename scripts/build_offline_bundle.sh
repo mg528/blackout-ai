@@ -70,6 +70,8 @@ mkdir -p "$OUT_DIR/bin" "$OUT_DIR/models" "$OUT_DIR/ui" "$OUT_DIR/scripts" "$OUT
 
 # 1. Copy kit files (excluding private keys or prior downloads)
 cp "$KIT_DIR/README.md" "$KIT_DIR/MODELS.md" "$KIT_DIR/run.sh" "$KIT_DIR/run.ps1" "$OUT_DIR/"
+# .gitignore is listed in the signed MANIFEST.sha256, so it must ship with the bundle
+if [[ -f "$KIT_DIR/.gitignore" ]]; then cp "$KIT_DIR/.gitignore" "$OUT_DIR/"; fi
 cp "$KIT_DIR/MANIFEST.sha256" "$KIT_DIR/MANIFEST.sha256.sig" "$OUT_DIR/" 2>/dev/null || true
 cp "$KIT_DIR/models/catalog.json" "$OUT_DIR/models/"
 cp "$KIT_DIR/ui/index.html" "$OUT_DIR/ui/"

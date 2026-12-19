@@ -39,11 +39,16 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --model) MODEL_ARG="$2"; shift 2 ;;
-    --port) PORT="$2"; shift 2 ;;
-    --ctx) CTX_SIZE="$2"; shift 2 ;;
-    --gpu-layers) GPU_LAYERS="$2"; shift 2 ;;
-    --threads) THREADS="$2"; shift 2 ;;
+    --model|--port|--ctx|--gpu-layers|--threads)
+      if [[ $# -lt 2 || -z "$2" ]]; then echo "Error: $1 requires a value." >&2; exit 1; fi
+      case "$1" in
+        --model) MODEL_ARG="$2" ;;
+        --port) PORT="$2" ;;
+        --ctx) CTX_SIZE="$2" ;;
+        --gpu-layers) GPU_LAYERS="$2" ;;
+        --threads) THREADS="$2" ;;
+      esac
+      shift 2 ;;
     --offline) OFFLINE=1; shift ;;
     --download-only) DOWNLOAD_ONLY=1; shift ;;
     --list) LIST_ONLY=1; shift ;;
@@ -98,17 +103,61 @@ if [[ "$LIST_ONLY" -eq 1 ]]; then
   exit 0
 fi
 
+binary_matches_host() {
+  # Returns 0 if the executable's format matches the current OS and CPU architecture.
+  local f="$1" os arch hdr
+  os="$(uname -s)"
+  arch="$(uname -m)"
+  hdr="$(od -An -tx1 -N20 "$f" 2>/dev/null | tr -d ' \n')"
+  [[ ${#hdr} -ge 40 ]] || return 1
+  local magic="${hdr:0:8}"
+  case "$os" in
+    Linux)
+      [[ "$magic" == "7f454c46" ]] || return 1
+      # ELF e_machine is a 2-byte little-endian field at offset 18
+      local mach="${hdr:36:4}"
+      case "$arch" in
+        x86_64) [[ "$mach" == "3e00" ]] ;;
+        aarch64|arm64) [[ "$mach" == "b700" ]] ;;
+        *) return 0 ;;
+      esac
+      ;;
+    Darwin)
+      # Mach-O 64-bit little-endian magic cffaedfe; CPU type at offset 4
+      local cpu="${hdr:8:8}"
+      case "$magic" in
+        cffaedfe)
+          case "$arch" in
+            arm64) [[ "$cpu" == "0c000001" ]] ;;
+            x86_64) [[ "$cpu" == "07000001" ]] ;;
+            *) return 0 ;;
+          esac
+          ;;
+        cafebabe|bebafeca|cafebabf|bfbafeca) return 0 ;; # universal binary
+        *) return 1 ;;
+      esac
+      ;;
+    *) return 0 ;;
+  esac
+}
+
 find_llama_server() {
-  if [[ -x "$BIN_DIR/llama-server" ]]; then
+  local c
+  if [[ -f "$BIN_DIR/llama-server" ]] && binary_matches_host "$BIN_DIR/llama-server"; then
+    chmod +x "$BIN_DIR/llama-server" 2>/dev/null || true
     echo "$BIN_DIR/llama-server"
     return 0
   fi
-  local found
-  found="$(find "$BIN_DIR" -maxdepth 3 -type f -name 'llama-server' -perm -111 2>/dev/null | head -n 1 || true)"
-  if [[ -n "$found" ]]; then
-    echo "$found"
-    return 0
-  fi
+  # Nested archive folders (e.g. bin/llama-b13525/) or multi-platform offline bundles.
+  # Only accept a binary built for this OS + CPU so cross-platform bundles work.
+  while IFS= read -r c; do
+    [[ -n "$c" ]] || continue
+    if binary_matches_host "$c"; then
+      chmod +x "$c" 2>/dev/null || true
+      echo "$c"
+      return 0
+    fi
+  done < <(find "$BIN_DIR" -maxdepth 4 -type f -name 'llama-server' 2>/dev/null | LC_ALL=C sort)
   if command -v llama-server >/dev/null 2>&1; then
     command -v llama-server
     return 0
@@ -267,6 +316,8 @@ PY
     echo "FATAL: Model SHA-256 mismatch for $model_path!" >&2
     echo "  Expected: $expected_sha" >&2
     echo "  Actual:   $actual_sha" >&2
+    mv -f "$model_path" "$model_path.bad" 2>/dev/null || true
+    echo "  The corrupt file was moved to $model_path.bad. Re-run to download it again." >&2
     exit 1
   fi
   echo "Model SHA-256 verified OK." >&2

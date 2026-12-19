@@ -16,10 +16,12 @@ chmod +x run.sh
 
 ### Windows (PowerShell)
 ```powershell
-.\run.ps1
+powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-Pick a model from the menu (or pass `--model <id>`). On first run, the runner downloads the pinned `llama.cpp` runtime and chosen GGUF model, verifies both SHA-256 hashes against `models/catalog.json`, and opens a local chat UI at **`http://127.0.0.1:8080`**.
+(If script execution is already allowed on your PC, `.\run.ps1` works too.)
+
+Pick a model from the menu (or pass `--model <id>`). On first run, the runner downloads the pinned `llama.cpp` runtime and chosen GGUF model, verifies both SHA-256 hashes against `models/catalog.json`, then serves the local chat UI at **`http://127.0.0.1:8080`** (open that address in your browser).
 
 The server binds strictly to `127.0.0.1` (localhost only) and serves `ui/index.html` with zero external assets, CDNs, or fonts.
 
