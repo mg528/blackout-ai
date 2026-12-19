@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Open AI Kit — Cryptographic Signature, Manifest & Model Verifier.
+Blackout (blackout-ai) — Cryptographic Signature, Manifest & Model Verifier.
 Verifies:
   1. Ed25519 signature (MANIFEST.sha256.sig) against keys/maintainer.pub
   2. SHA-256 hash of every kit file listed in MANIFEST.sha256
@@ -160,7 +160,7 @@ def verify_models(kit_dir: Path, model_path: Path | None = None) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Verify Open AI Kit Ed25519 signature, file hashes, and GGUF models.")
+    parser = argparse.ArgumentParser(description="Verify Blackout Ed25519 signature, file hashes, and GGUF models.")
     parser.add_argument("--kit-dir", default=".", help="Path to kit root (default: current directory)")
     parser.add_argument("--pub", help="Path to Ed25519 public key PEM (default: <kit-dir>/keys/maintainer.pub)")
     parser.add_argument("--model", help="Optional specific .gguf file to verify against catalog.json")

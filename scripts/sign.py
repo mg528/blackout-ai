@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Open AI Kit — Cryptographic Manifest & Ed25519 Signing Tool.
+Blackout (blackout-ai) — Cryptographic Manifest & Ed25519 Signing Tool.
 Uses only Python 3 standard library + OpenSSL (Ed25519). Zero third-party deps.
 """
 
@@ -14,8 +14,8 @@ import tempfile
 from pathlib import Path
 
 EXCLUDE_FILES = {"MANIFEST.sha256", "MANIFEST.sha256.sig", ".DS_Store"}
-EXCLUDE_DIRS = {".git", "__pycache__", "bin"}
-EXCLUDE_EXTS = {".gguf", ".part", ".key", ".pem"}
+EXCLUDE_DIRS = {".git", "__pycache__", "bin", "workspace", "maps"}
+EXCLUDE_EXTS = {".gguf", ".part", ".key", ".pem", ".pmtiles", ".mbtiles"}
 
 
 def sha256_file(path: Path) -> str:

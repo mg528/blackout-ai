@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Open AI Kit — Offline USB / microSD "Sneakernet" Bundle Builder
+# Blackout (blackout-ai) — Offline USB / microSD "Sneakernet" Bundle Builder
 # Assembles a completely air-gapped folder containing:
 #   - Kit scripts, UI, catalog, public key, and MANIFEST.sha256 + signature
 #   - Verified llama.cpp runtime binary (macOS, Linux, and/or Windows)
@@ -30,7 +30,7 @@ Platforms (repeatable):
 
 Example:
   ./scripts/build_offline_bundle.sh \
-    --out /Volumes/USB_DRIVE/open-ai-offline \
+    --out /Volumes/USB_DRIVE/blackout-offline \
     --model dolphin3-llama3.2-3b \
     --model qwen3.5-9b-abliterated \
     --platform all
@@ -162,6 +162,9 @@ for m in models:
         print(m["filename"])
         print(m["download_url"])
         print(m["sha256"])
+        print(m.get("mmproj_filename") or "")
+        print(m.get("mmproj_url") or "")
+        print(m.get("mmproj_sha256") or "")
         sys.exit(0)
 sys.exit(1)
 PY
@@ -189,6 +192,27 @@ PY
     exit 1
   fi
   echo "Verified model SHA-256 OK."
+
+  mm_file="$(echo "$meta" | sed -n '4p')"
+  mm_url="$(echo "$meta" | sed -n '5p')"
+  mm_sha="$(echo "$meta" | sed -n '6p')"
+  if [[ -n "$mm_file" && -n "$mm_url" && -n "$mm_sha" ]]; then
+    mm_dest="$OUT_DIR/models/$mm_file"
+    if [[ -f "$KIT_DIR/models/$mm_file" ]]; then
+      cp "$KIT_DIR/models/$mm_file" "$mm_dest"
+    else
+      echo "Downloading vision projector $mm_file..."
+      curl -fL -C - --progress-bar -o "$mm_dest.part" "$mm_url"
+      mv "$mm_dest.part" "$mm_dest"
+    fi
+    actual_mm="$(sha256_file "$mm_dest")"
+    if [[ "$actual_mm" != "$mm_sha" ]]; then
+      echo "FATAL: Vision projector SHA-256 mismatch for $mm_file!" >&2
+      rm -f "$mm_dest"
+      exit 1
+    fi
+    echo "Verified vision projector SHA-256 OK."
+  fi
 done
 
 # 5. Verify final bundle integrity

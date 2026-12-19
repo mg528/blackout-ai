@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Open AI Kit — Pure-Python BitTorrent v1 (.torrent) & Magnet URI Packager.
+Blackout (blackout-ai) — Pure-Python BitTorrent v1 (.torrent) & Magnet URI Packager.
 Zero external dependencies. Supports single files and directory trees.
 """
 
@@ -115,7 +115,7 @@ def build_torrent(
     name: str | None = None,
     piece_length: int | None = None,
     trackers: list[str] | None = None,
-    comment: str = "Open AI Kit — Unrestricted Local Open-Weight AI",
+    comment: str = "Blackout — Free, unrestricted AI that runs with your Wi-Fi off.",
 ) -> tuple[str, str]:
     source = source.resolve()
     if not source.exists():
@@ -166,7 +166,7 @@ def build_torrent(
         b"announce": trackers[0].encode("utf-8"),
         b"announce-list": [[t.encode("utf-8")] for t in trackers],
         b"comment": comment.encode("utf-8"),
-        b"created by": b"open-ai-kit/package_p2p.py",
+        b"created by": b"blackout-ai/package_p2p.py",
         b"creation date": int(time.time()),
         b"info": info,
     }

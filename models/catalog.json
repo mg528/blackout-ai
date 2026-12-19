@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "kit_version": "1.0.0",
+  "kit_version": "2.0.0",
   "verified_at": "2026-12-19",
   "llama_cpp": {
     "repo": "ggml-org/llama.cpp",
@@ -265,6 +265,54 @@
       "sha256": "e460b427a02773d2efb8f7c267460763333991ef46fb7e6db632894f7a2da3e7",
       "repo_url": "https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF",
       "download_url": "https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf"
+    },
+    {
+      "id": "gemma3-4b-vision",
+      "tier": "pocket",
+      "name": "Gemma 3 4B Vision (Multimodal)",
+      "params": "4B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 8,
+      "vision": true,
+      "repo": "ggml-org/gemma-3-4b-it-GGUF",
+      "filename": "gemma-3-4b-it-Q4_K_M.gguf",
+      "license": "Gemma License",
+      "type": "Official Multimodal Vision (Image + Text)",
+      "notes": "Compact offline vision model for 8 GB+ machines. Drop in photos of engine parts, circuit boards, manuals, or documents with zero internet.",
+      "size_bytes": 2489757856,
+      "size_gb": 2.49,
+      "sha256": "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863",
+      "repo_url": "https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF",
+      "download_url": "https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf",
+      "mmproj_filename": "mmproj-gemma-3-4b-it-f16.gguf",
+      "mmproj_url": "https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/mmproj-model-f16.gguf",
+      "mmproj_sha256": "8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb",
+      "mmproj_size_bytes": 851251104,
+      "mmproj_size_gb": 0.85
+    },
+    {
+      "id": "qwen3-vl-8b-vision",
+      "tier": "laptop",
+      "name": "Qwen 3 VL 8B Vision (Multimodal)",
+      "params": "8B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 12,
+      "vision": true,
+      "repo": "unsloth/Qwen3-VL-8B-Instruct-GGUF",
+      "filename": "Qwen3-VL-8B-Instruct-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Official Multimodal Vision (Image + Text)",
+      "notes": "High-accuracy Apache-2.0 offline vision model for laptops. Excels at OCR, diagrams, schematics, photos, and visual troubleshooting off-grid.",
+      "size_bytes": 5027785568,
+      "size_gb": 5.03,
+      "sha256": "108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89",
+      "repo_url": "https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF",
+      "download_url": "https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3-VL-8B-Instruct-Q4_K_M.gguf",
+      "mmproj_filename": "mmproj-Qwen3-VL-8B-Instruct-F16.gguf",
+      "mmproj_url": "https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-F16.gguf",
+      "mmproj_sha256": "d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4",
+      "mmproj_size_bytes": 1159030336,
+      "mmproj_size_gb": 1.16
     }
   ]
 }

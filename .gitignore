@@ -4,6 +4,12 @@ models/*.part
 models/*.bad
 bin/*
 
+# Local agent workspace & downloaded offline street map packs
+workspace/
+maps/*.pmtiles
+maps/*.mbtiles
+maps/*.part
+
 # Private signing keys (never commit)
 *.key
 
