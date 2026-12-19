@@ -1,4 +1,6 @@
-# Verified Open-Weight Model Catalog
+# Blackout v2 — Verified Open-Weight Model Catalog
+
+*Free, unrestricted AI that runs with your Wi-Fi off.* · [github.com/mg528/blackout-ai](https://github.com/mg528/blackout-ai)
 
 This catalog lists unrestricted / abliterated community builds alongside the latest **official Qwen** open-weight releases. Every model below is an open-weight GGUF file whose download URL, exact byte size, and LFS SHA-256 digest were verified directly against the Hugging Face API on **2026-12-19**.
 
@@ -101,6 +103,34 @@ Everyday 16 GB laptops, Apple Silicon Macs, and 8–12 GB consumer GPUs (~5–6 
   - Notes: Newest official Qwen open-weight release (Dec 3, 2026): 35B mixture-of-experts with 3B active plus n-gram embeddings. Single-file Bartowski imatrix GGUF of Qwen/Qwen4-35B-A3B. Needs ~48 GB RAM / unified memory or a large-VRAM GPU plus system RAM.
   - URL: https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf
   - SHA-256: `e460b427a02773d2efb8f7c267460763333991ef46fb7e6db632894f7a2da3e7`
+
+## Vision Models (Offline Image Understanding)
+
+These multimodal models can look at photos, screenshots, diagrams, and scanned documents you attach in the chat. Each one downloads two verified files: the model itself and a vision projector (`mmproj`). `run.sh` / `run.ps1` download and verify both, then start the engine with `--mmproj`.
+
+| ID | Model | Tier | Params | Quant | Size | + Projector | Min RAM | License | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `gemma3-4b-vision` | **Gemma 3 4B Vision (Multimodal)** | Pocket | 4B | `Q4_K_M` | 2.49 GB | 0.85 GB | 8 GB | Gemma License | [Repo](https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF) |
+| `qwen3-vl-8b-vision` | **Qwen 3 VL 8B Vision (Multimodal)** | Laptop | 8B | `Q4_K_M` | 5.03 GB | 1.16 GB | 12 GB | Apache-2.0 | [Repo](https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF) |
+
+- **gemma3-4b-vision** (`gemma-3-4b-it-Q4_K_M.gguf`, 2,489,757,856 bytes)
+  - Type: Official Multimodal Vision (Image + Text)
+  - Notes: Compact offline vision model for 8 GB+ machines. Drop in photos of engine parts, circuit boards, manuals, or documents with zero internet.
+  - URL: https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf
+  - SHA-256: `882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863`
+  - Vision projector: `mmproj-gemma-3-4b-it-f16.gguf` (851,251,104 bytes)
+  - Projector URL: https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/mmproj-model-f16.gguf
+  - Projector SHA-256: `8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb`
+- **qwen3-vl-8b-vision** (`Qwen3-VL-8B-Instruct-Q4_K_M.gguf`, 5,027,785,568 bytes)
+  - Type: Official Multimodal Vision (Image + Text)
+  - Notes: High-accuracy Apache-2.0 offline vision model for laptops. Excels at OCR, diagrams, schematics, photos, and visual troubleshooting off-grid.
+  - URL: https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+  - SHA-256: `108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89`
+  - Vision projector: `mmproj-Qwen3-VL-8B-Instruct-F16.gguf` (1,159,030,336 bytes)
+  - Projector URL: https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-F16.gguf
+  - Projector SHA-256: `d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4`
+
+Run one with `./run.sh --model gemma3-4b-vision` (8 GB+ machines) or `./run.sh --model qwen3-vl-8b-vision` (12 GB+ machines).
 
 ## Adding Your Own Models
 

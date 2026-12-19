@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackout — Your AI. Your device. Zero cloud.</title>
+<meta name="description" content="Blackout is free, private AI that runs on your own computer or phone. No subscriptions, no cloud, works with Wi-Fi off. Download for Mac, Windows, Linux, iPhone and Android.">
+<meta name="theme-color" content="#05070b">
+<meta property="og:title" content="Blackout — Your AI. Your device. Zero cloud.">
+<meta property="og:description" content="Free, private AI that runs on your own device and works with the Wi-Fi off.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Blackout">
+<link rel="preload" href="assets/fonts/Geist.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="top">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Blackout home">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="16" r="7.5" fill="currentColor"/><path d="M16 3a13 13 0 0 1 0 26" fill="none" stroke="#67e8f9" stroke-width="1.6"/></svg></span>
+      <span class="brand-word">BLACKOUT</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#start">Get started</a>
+      <a href="#features">Features</a>
+      <a href="#models">Models</a>
+      <a href="#trust">Security</a>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="https://github.com/mg528/blackout-ai" target="_blank" rel="noopener">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<main id="main">
+  <!-- HERO -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-bg" aria-hidden="true">
+      <div class="grid"></div>
+      <div class="orb orb-a"></div>
+      <div class="orb orb-b"></div>
+      <div class="horizon"></div>
+    </div>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span> Free · Private · Runs locally</p>
+        <h1 class="wordmark" id="hero-title">BLACKOUT</h1>
+        <p class="headline">Your AI. Your device. <span class="grad">Zero cloud.</span></p>
+        <p class="sub">Blackout is a free AI assistant that runs entirely on your own computer or phone, so it keeps working on a flight, on a road trip, or anywhere the internet doesn't reach.</p>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" id="hero-download" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+            <span id="hero-download-label">Download Blackout</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/mg528/blackout-ai" target="_blank" rel="noopener">View on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+
+        <div class="os-switch" id="hero-os">
+          <div class="os-switch-head">
+            <span class="os-detected" id="os-detected">Choose your device</span>
+          </div>
+          <div class="tabs tabs-os" role="tablist" aria-label="Choose your device">
+            <button class="tab" role="tab" data-os="mac" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6-.1 0-2.5-1-2.5-3.8ZM14.2 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg>Mac</button>
+            <button class="tab" role="tab" data-os="windows" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.4 10.5 4.3v7.2H3V5.4Zm8.6-1.3L21 3v8.5h-9.4V4.1ZM3 12.5h7.5v7.2L3 18.6v-6.1Zm8.6 0H21V21l-9.4-1.3v-7.2Z"/></svg>Windows</button>
+            <button class="tab" role="tab" data-os="linux" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 17v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m7 8 2.5 2L7 12m4.5 0H14" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Linux</button>
+            <button class="tab" role="tab" data-os="phone" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>iPhone &amp; Android</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="device">
+          <div class="device-bar">
+            <span class="tl"></span><span class="tl"></span><span class="tl"></span>
+            <span class="device-url">127.0.0.1:8080 · local only</span>
+          </div>
+          <img src="assets/blackout-app.png" width="1280" height="800" alt="" loading="eager" decoding="async">
+        </div>
+        <div class="float-card float-a"><span class="dot dot-em"></span> Wi-Fi off · still answering</div>
+        <div class="float-card float-b"><span class="lock">◆</span> 0 bytes sent to the cloud</div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <ul class="trust-bar" aria-label="Why people trust Blackout">
+        <li><span class="tb-ico">✦</span>100% Free &amp; Open</li>
+        <li><span class="tb-ico">◌</span>Zero Cloud or Tracking</li>
+        <li><span class="tb-ico">⌁</span>Works With Wi-Fi Off</li>
+        <li><span class="tb-ico">✓</span>Cryptographically Verified</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- GET STARTED -->
+  <section class="section" id="start" aria-labelledby="start-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Get started</p>
+        <h2 id="start-title">Up and running in 60 seconds</h2>
+        <p class="lead">Three simple steps. No account, no sign-up, no payment details.</p>
+      </div>
+
+      <div class="tabs tabs-os tabs-lg" role="tablist" aria-label="Setup instructions by device" id="start-tabs">
+        <button class="tab" role="tab" id="tab-mac" data-os="mac" aria-controls="panel-mac" aria-selected="false">Mac</button>
+        <button class="tab" role="tab" id="tab-windows" data-os="windows" aria-controls="panel-windows" aria-selected="false">Windows</button>
+        <button class="tab" role="tab" id="tab-linux" data-os="linux" aria-controls="panel-linux" aria-selected="false">Linux</button>
+        <button class="tab" role="tab" id="tab-phone" data-os="phone" aria-controls="panel-phone" aria-selected="false">iPhone &amp; Android</button>
+      </div>
+
+      <!-- MAC -->
+      <div class="panel" role="tabpanel" id="panel-mac" data-os="mac" aria-labelledby="tab-mac" hidden>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">1</span>
+            <h3>Download &amp; unzip</h3>
+            <p>Download Blackout and double-click the <code>.zip</code> file. Your Mac creates a folder called <code>blackout-ai-main</code>.</p>
+            <a class="btn btn-primary btn-sm" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Mac</a>
+          </li>
+          <li class="step">
+            <span class="step-num">2</span>
+            <h3>Run one command</h3>
+            <p>Open the <strong>Terminal</strong> app (press <kbd>⌘</kbd> <kbd>Space</kbd>, type “Terminal”), type <code>cd </code> with a space, drag the Blackout folder into the window, press Return, then run:</p>
+            <div class="cmd"><code>./run.sh</code><button class="copy" type="button" data-copy="./run.sh" aria-label="Copy command ./run.sh">Copy</button></div>
+            <p class="hint">First launch asks which model to use. Press Return to accept the suggestion. The model downloads once, then everything works offline.</p>
+            <details class="verify">
+              <summary>Verify security first <span class="opt">(optional)</span></summary>
+              <p>Open Terminal in the Blackout folder and run:</p>
+              <div class="cmd"><code>python3 scripts/verify.py</code><button class="copy" type="button" data-copy="python3 scripts/verify.py" aria-label="Copy verify command">Copy</button></div>
+              <p class="hint">It checks an Ed25519 digital signature and a SHA-256 fingerprint of every file. If anything was changed or tampered with, it says so instead of “VERIFICATION PASSED.”</p>
+            </details>
+          </li>
+          <li class="step">
+            <span class="step-num">3</span>
+            <h3>Start chatting</h3>
+            <p>Your browser opens Blackout automatically. Pick an Agent on the left and start chatting. That's it.</p>
+            <div class="done"><span class="dot dot-em"></span> LOCAL · OFFLINE</div>
+          </li>
+        </ol>
+        <p class="panel-note">Seeing “cannot be opened because it is from an unidentified developer”? Right-click <code>run.sh</code>, choose <strong>Open</strong>, then confirm. Or run <code>chmod +x run.sh</code> first.</p>
+      </div>
+
+      <!-- WINDOWS -->
+      <div class="panel" role="tabpanel" id="panel-windows" data-os="windows" aria-labelledby="tab-windows" hidden>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">1</span>
+            <h3>Download &amp; unzip</h3>
+            <p>Download Blackout, right-click the <code>.zip</code> file and choose <strong>Extract All</strong>. You'll get a folder called <code>blackout-ai-main</code>.</p>
+            <a class="btn btn-primary btn-sm" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Windows</a>
+          </li>
+          <li class="step">
+            <span class="step-num">2</span>
+            <h3>Run one command</h3>
+            <p>Open the Blackout folder, click the address bar in File Explorer, type <code>powershell</code> and press Enter. Then paste:</p>
+            <div class="cmd"><code>powershell -ExecutionPolicy Bypass -File .\run.ps1</code><button class="copy" type="button" data-copy="powershell -ExecutionPolicy Bypass -File .\run.ps1" aria-label="Copy Windows command">Copy</button></div>
+            <p class="hint">First launch asks which model to use. Press Enter to accept the suggestion. The model downloads once, then everything works offline.</p>
+            <details class="verify">
+              <summary>Verify security first <span class="opt">(optional)</span></summary>
+              <p>In the same PowerShell window, run:</p>
+              <div class="cmd"><code>python scripts/verify.py</code><button class="copy" type="button" data-copy="python scripts/verify.py" aria-label="Copy verify command">Copy</button></div>
+              <p class="hint">It checks an Ed25519 digital signature and a SHA-256 fingerprint of every file. If anything was changed or tampered with, it says so instead of “VERIFICATION PASSED.”</p>
+            </details>
+          </li>
+          <li class="step">
+            <span class="step-num">3</span>
+            <h3>Start chatting</h3>
+            <p>Your browser opens Blackout automatically. Pick an Agent on the left and start chatting. That's it.</p>
+            <div class="done"><span class="dot dot-em"></span> LOCAL · OFFLINE</div>
+          </li>
+        </ol>
+        <p class="panel-note">Blackout needs Python 3 on Windows. If it isn't installed, get it free from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a> and tick “Add python.exe to PATH” during setup.</p>
+      </div>
+
+      <!-- LINUX -->
+      <div class="panel" role="tabpanel" id="panel-linux" data-os="linux" aria-labelledby="tab-linux" hidden>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">1</span>
+            <h3>Download &amp; unzip</h3>
+            <p>Download Blackout and extract the <code>.zip</code>. You'll get a folder called <code>blackout-ai-main</code>.</p>
+            <a class="btn btn-primary btn-sm" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Linux</a>
+            <div class="cmd cmd-alt"><code>unzip blackout-ai-main.zip &amp;&amp; cd blackout-ai-main</code><button class="copy" type="button" data-copy="unzip blackout-ai-main.zip &amp;&amp; cd blackout-ai-main" aria-label="Copy unzip command">Copy</button></div>
+          </li>
+          <li class="step">
+            <span class="step-num">2</span>
+            <h3>Run one command</h3>
+            <p>Open a terminal in the Blackout folder and run:</p>
+            <div class="cmd"><code>./run.sh</code><button class="copy" type="button" data-copy="./run.sh" aria-label="Copy command ./run.sh">Copy</button></div>
+            <p class="hint">First launch asks which model to use. Press Enter to accept the suggestion. The model downloads once, then everything works offline.</p>
+            <details class="verify">
+              <summary>Verify security first <span class="opt">(optional)</span></summary>
+              <p>In the Blackout folder, run:</p>
+              <div class="cmd"><code>python3 scripts/verify.py</code><button class="copy" type="button" data-copy="python3 scripts/verify.py" aria-label="Copy verify command">Copy</button></div>
+              <p class="hint">It checks an Ed25519 digital signature and a SHA-256 fingerprint of every file. If anything was changed or tampered with, it says so instead of “VERIFICATION PASSED.”</p>
+            </details>
+          </li>
+          <li class="step">
+            <span class="step-num">3</span>
+            <h3>Start chatting</h3>
+            <p>Your browser opens Blackout automatically. Pick an Agent on the left and start chatting. That's it.</p>
+            <div class="done"><span class="dot dot-em"></span> LOCAL · OFFLINE</div>
+          </li>
+        </ol>
+        <p class="panel-note">If Linux says “Permission denied”, run <code>chmod +x run.sh</code> once, then try again. Blackout needs Python 3 and curl, which most Linux systems already include.</p>
+      </div>
+
+      <!-- PHONE -->
+      <div class="panel" role="tabpanel" id="panel-phone" data-os="phone" aria-labelledby="tab-phone" hidden>
+        <div class="phone-options">
+          <article class="popt popt-featured">
+            <div class="popt-head"><span class="badge">Start here · Easiest</span><span class="popt-os">iPhone &amp; Android</span></div>
+            <h3>Standalone Airplane-Mode Phone App</h3>
+            <p>Install Blackout straight from this website. No App Store, no download from a store, no account.</p>
+            <ol class="psteps">
+              <li><span class="n">1</span><span>Open this website on your phone.</span></li>
+              <li><span class="n">2</span><span>Tap <strong>Share</strong> → <strong>Add to Home Screen</strong> on iPhone, or <strong>⋮</strong> → <strong>Add to Home screen</strong> / <strong>Install app</strong> on Android.</span></li>
+              <li><span class="n">3</span><span>Open Blackout from its new Home Screen icon. It reopens even with no signal, and the Pocket Navigator below gives you GPS and the Sun Compass offline.</span></li>
+              <li><span class="n">4</span><span><strong>Coming next release:</strong> download a compact offline AI model once, then chat in Airplane Mode with zero App Store.</span></li>
+            </ol>
+            <div class="cta-row" style="margin-top:18px">
+              <button class="btn btn-primary btn-sm" type="button" id="install-btn" hidden>Install Blackout</button>
+              <a class="btn btn-ghost btn-sm" href="#pocket">Try offline Maps &amp; Sun Compass</a>
+            </div>
+            <p class="status-note" id="pwa-status">This website can be installed and reopens offline after your first visit. The compact in-phone AI model is coming in the next Blackout release.</p>
+          </article>
+
+          <article class="popt">
+            <div class="popt-head"><span class="badge badge-alt">Full version</span><span class="popt-os">iPhone &amp; Android</span></div>
+            <h3>Use the full Blackout from a laptop</h3>
+            <p>Your computer runs the AI, and your phone uses it like an app over home Wi-Fi or a phone hotspot.</p>
+            <ol class="mini-steps">
+              <li>On the computer, start sharing mode:
+                <div class="cmd"><code>./run.sh --lan</code><button class="copy" type="button" data-copy="./run.sh --lan" aria-label="Copy LAN command">Copy</button></div>
+                <span class="hint">Windows: <code>.\run.ps1 -Lan</code></span>
+              </li>
+              <li>Scan the QR code in the terminal with your phone camera.</li>
+              <li>Tap <strong>Add to Home Screen</strong> to keep it one tap away.</li>
+            </ol>
+          </article>
+        </div>
+
+        <details class="power">
+          <summary>Power-user options for larger 3B–8B models <span>Termux · PocketPal AI</span></summary>
+          <div class="power-grid">
+            <article class="popt">
+              <div class="popt-head"><span class="badge badge-alt">Standalone</span><span class="popt-os">Android</span></div>
+              <h3>Termux on Android</h3>
+              <p>Install the free <strong>Termux</strong> app, open it, and paste this one command:</p>
+              <div class="cmd cmd-wrap"><code>pkg install git python clang cmake &amp;&amp; git clone https://github.com/mg528/blackout-ai &amp;&amp; cd blackout-ai &amp;&amp; ./run.sh</code><button class="copy" type="button" data-copy="pkg install git python clang cmake &amp;&amp; git clone https://github.com/mg528/blackout-ai &amp;&amp; cd blackout-ai &amp;&amp; ./run.sh" aria-label="Copy Termux command">Copy</button></div>
+              <p class="hint">Then open <code>http://127.0.0.1:8080</code> in your phone browser.</p>
+            </article>
+            <article class="popt">
+              <div class="popt-head"><span class="badge badge-alt">Standalone</span><span class="popt-os">Android</span></div>
+              <h3>PocketPal AI on Android</h3>
+              <p>Install open-source <strong>PocketPal AI</strong> from Google Play and load any verified Blackout Pocket model, like Dolphin 3.0 3B or Qwen 3.5 4B.</p>
+            </article>
+            <article class="popt">
+              <div class="popt-head"><span class="badge badge-alt">Standalone</span><span class="popt-os">iPhone &amp; iPad</span></div>
+              <h3>PocketPal AI on iPhone</h3>
+              <p>Install free, open-source <strong>PocketPal AI</strong> from the App Store, load a verified Blackout Pocket model, and paste in any Blackout Agent's instructions. Fully offline, no subscription.</p>
+              <p class="hint"><a href="https://github.com/mg528/blackout-ai/blob/main/MODELS.md" target="_blank" rel="noopener">See model download links →</a></p>
+            </article>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Features</p>
+        <h2 id="features-title">Everything you'd expect from modern AI. None of the strings.</h2>
+        <p class="lead">Built for people, not engineers. Click, ask, done.</p>
+      </div>
+
+      <div class="bento">
+        <article class="card card-wide">
+          <div class="card-body">
+            <span class="card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M17 4.5v5M14.5 7h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+            <h3>Built-in &amp; Custom Agents</h3>
+            <p>Ready-made helpers for everyday questions, coding, writing and strategy, research, navigation, and field know-how. Or build your own agent in a minute and share it with friends in one click.</p>
+          </div>
+          <div class="agent-chips" aria-hidden="true">
+            <span class="chip chip-on">● General</span><span class="chip">&lt;/&gt; Coder</span><span class="chip">✎ Writer &amp; Strategist</span><span class="chip">◎ Research</span><span class="chip">➤ Navigator</span><span class="chip">△ Field &amp; Survival</span><span class="chip chip-dash">+ New Agent</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <span class="card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 8.5h18M8.5 12.5l-2 2 2 2M15.5 12.5l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <h3>Zero-Code Live App Builder</h3>
+            <p>Ask Coder to build a tool, calculator, or landing page. Click <strong>Approve</strong>, and the finished, working app opens right inside Blackout. No copy-pasting code.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <span class="card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3v4h4M9 12h6M9 15.5h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+            <h3>Private File Brain</h3>
+            <p>Drop in PDFs, contracts, spreadsheets, or notes and ask questions about them. Everything is read on your computer, so your files never leave it.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <span class="card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+            <h3>Offline Vision &amp; Voice</h3>
+            <p>Drop in a photo to identify a part, read a document, or explain a screenshot. Or talk hands-free with local voice mode.</p>
+          </div>
+        </article>
+
+        <article class="card card-wide card-map">
+          <div class="card-body">
+            <span class="card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+            <h3>Offline Maps &amp; Navigation</h3>
+            <p>An interactive world map with From → To directions, place and point-of-interest search, and recent places. Real GPS satellites only broadcast, so your phone can find you with no cell service. If satellites are ever unavailable, a Sun Compass and bearing navigator help you keep going.</p>
+          </div>
+          <div class="map-mock" aria-hidden="true">
+            <div class="route-bar"><span class="rb-dot"></span><span class="rb-t">My location</span><span class="rb-arrow">→</span><span class="rb-dot rb-to"></span><span class="rb-t">Hospital · 4.2 km</span></div>
+            <svg class="map-svg" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice">
+              <defs><pattern id="mg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0v20" fill="none" stroke="rgba(255,255,255,.05)"/></pattern></defs>
+              <rect width="320" height="150" fill="url(#mg)"/>
+              <path d="M-10 110 C60 90 90 130 150 100 S250 60 330 80" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/>
+              <path d="M40 -10 C60 50 120 60 140 90 S170 140 200 170" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="5"/>
+              <path d="M30 125 C80 120 110 95 150 98 S220 70 285 40" fill="none" stroke="#67e8f9" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 0"/>
+              <circle cx="30" cy="125" r="5" fill="#05070b" stroke="#e6f6ff" stroke-width="2"/>
+              <circle cx="285" cy="40" r="6" fill="#34d399"/>
+            </svg>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <span class="card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10.5a12 12 0 0 1 16 0M7 13.8a7.5 7.5 0 0 1 10 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.5" fill="currentColor"/></svg></span>
+            <h3>Wi-Fi / Hotspot Sharing</h3>
+            <p>Start Blackout with <code>--lan</code>, scan the QR code, and everyone in the room can use the AI on your computer from their own phone.</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="pocket" id="pocket">
+        <div class="pocket-copy">
+          <p class="kicker">Works offline on this page</p>
+          <h3>Pocket Navigator: GPS &amp; Sun Compass</h3>
+          <p>Once this site has loaded, these tools keep working with no connection. Use your device's GPS, which only listens to satellites and needs no cell service, or find direction from the sun and your clock.</p>
+          <div class="tool-actions">
+            <button class="btn btn-ghost btn-sm" type="button" id="gps-btn">Use my location</button>
+            <span class="hint" id="gps-status">Location stays on your device.</span>
+          </div>
+        </div>
+        <div class="pocket-tools">
+          <div class="tool-row">
+            <div class="stat"><div class="k">Latitude</div><div class="v" id="lat-v">—</div></div>
+            <div class="stat"><div class="k">Longitude</div><div class="v" id="lon-v">—</div></div>
+            <div class="stat"><div class="k">Accuracy</div><div class="v" id="acc-v">—</div></div>
+            <div class="stat"><div class="k">Sun direction</div><div class="v" id="sun-az">—</div></div>
+            <div class="stat"><div class="k">Sun height</div><div class="v" id="sun-el">—</div></div>
+            <div class="stat"><div class="k">Local time</div><div class="v" id="clock-v">—</div></div>
+          </div>
+          <div class="compass" aria-hidden="true">
+            <div class="compass-dial"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="w">W</span><div class="sun-needle" id="sun-needle"></div></div>
+          </div>
+          <p class="hint" id="sun-hint" style="margin:0">Sun Compass: the sun rises in the east, is due south at midday in the northern hemisphere (due north in the southern), and sets in the west. Point the sun, and north is the opposite way at solar noon.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section class="section" id="models" aria-labelledby="models-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Model guide</p>
+        <h2 id="models-title">Which AI model fits your device?</h2>
+        <p class="lead">Blackout asks you on first launch and suggests one for you. Bigger models are smarter but need more memory. Pick your device below.</p>
+      </div>
+
+      <div class="tier-picker">
+        <label class="tier-label" for="tier-range">Your device</label>
+        <input class="tier-range" id="tier-range" type="range" min="0" max="2" step="1" value="1" aria-valuetext="Modern Laptop (16 GB RAM)">
+        <div class="tabs tabs-tier" role="tablist" aria-label="Hardware tier">
+          <button class="tab" role="tab" data-tier="0" aria-selected="false"><strong>Any Laptop / Phone</strong><span>8 GB RAM</span></button>
+          <button class="tab" role="tab" data-tier="1" aria-selected="true"><strong>Modern Laptop</strong><span>16 GB RAM</span></button>
+          <button class="tab" role="tab" data-tier="2" aria-selected="false"><strong>Workstation / Mac Studio</strong><span>32+ GB RAM</span></button>
+        </div>
+      </div>
+
+      <div class="tier-panel" id="tier-0" data-tier="0" hidden>
+        <p class="tier-desc"><span class="dot dot-em"></span> Small, fast models for older laptops, phones and compact computers. Great for everyday chat.</p>
+        <div class="model-grid" id="models-0"></div>
+      </div>
+      <div class="tier-panel" id="tier-1" data-tier="1">
+        <p class="tier-desc"><span class="dot dot-em"></span> The sweet spot for most people: noticeably smarter answers, still quick on a typical laptop or MacBook.</p>
+        <div class="model-grid" id="models-1"></div>
+      </div>
+      <div class="tier-panel" id="tier-2" data-tier="2" hidden>
+        <p class="tier-desc"><span class="dot dot-em"></span> Large models with near top-tier reasoning for powerful desktops, gaming PCs and Mac Studio-class machines.</p>
+        <div class="model-grid" id="models-2"></div>
+      </div>
+      <p class="models-foot">All sizes are approximate downloads. Every model is checked against its SHA-256 fingerprint before Blackout uses it. <a href="https://github.com/mg528/blackout-ai/blob/main/MODELS.md" target="_blank" rel="noopener">Full model list &amp; fingerprints →</a></p>
+    </div>
+  </section>
+
+  <!-- TRUST -->
+  <section class="section" id="trust" aria-labelledby="trust-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Security &amp; trust</p>
+        <h2 id="trust-title">Why you can actually trust it</h2>
+        <p class="lead">Blackout is open source, so anyone can inspect exactly what it does. Here's what that means for you.</p>
+      </div>
+      <div class="trust-grid">
+        <article class="tcard"><span class="tnum">01</span><h3>Stays on your machine</h3><p>By default Blackout only listens to your own computer (<code>127.0.0.1</code>). Other devices can't reach it unless you deliberately turn on sharing with <code>--lan</code>.</p></article>
+        <article class="tcard"><span class="tnum">02</span><h3>Zero tracking</h3><p>No analytics, no telemetry, no accounts. Your chats and files stay on your device, even when you're online.</p></article>
+        <article class="tcard"><span class="tnum">03</span><h3>Signed release</h3><p>Every release is sealed with an Ed25519 digital signature. If a single file were altered, the check fails.</p></article>
+        <article class="tcard"><span class="tnum">04</span><h3>Verified models</h3><p>Each AI model is matched against its SHA-256 fingerprint, a unique code that changes if the file changes, before it runs.</p></article>
+        <article class="tcard"><span class="tnum">05</span><h3>You approve every action</h3><p>When an agent wants to use a tool, like writing files for an app, it asks first. Nothing happens in your workspace without your click, and tools stay inside Blackout's own folder.</p></article>
+        <article class="tcard" id="verify-help"><span class="tnum">06</span><h3>Yours to keep &amp; carry</h3><p>Copy Blackout to a USB drive or share it by BitTorrent. It keeps working even if the website or GitHub ever goes away.</p></article>
+      </div>
+
+      <div class="verify-box">
+        <div>
+          <h3>Check your download in one step</h3>
+          <p>Open a terminal in the Blackout folder and run this. Look for <code>VERIFICATION PASSED.</code></p>
+        </div>
+        <div class="cmd"><code>python3 scripts/verify.py</code><button class="copy" type="button" data-copy="python3 scripts/verify.py" aria-label="Copy verify command">Copy</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="section final" aria-labelledby="final-title">
+    <div class="wrap final-inner">
+      <h2 id="final-title">Intelligence that belongs to you.</h2>
+      <p>Free forever. Private by design. Ready in about a minute.</p>
+      <div class="cta-row cta-center">
+        <a class="btn btn-primary" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download Blackout</a>
+        <a class="btn btn-ghost" href="#start">See setup steps</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-word">BLACKOUT</span>
+      <span class="muted">Your AI. Your device. Zero cloud.</span>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="https://github.com/mg528/blackout-ai" target="_blank" rel="noopener">GitHub</a>
+      <a href="#models">Models guide</a>
+      <a href="#verify-help">Verify instructions</a>
+      <a href="https://github.com/mg528/blackout-ai/blob/main/MODELS.md" target="_blank" rel="noopener">MODELS.md</a>
+    </nav>
+  </div>
+  <div class="wrap footer-fine muted">Free and open source. Runs locally on your device.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js" defer></script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Open AI Kit — Zero-Telemetry Local Runner for Windows.
-  Binds strictly to 127.0.0.1. Verifies exact SHA-256 hashes before execution.
+  Blackout v2 (blackout-ai) — Zero-Telemetry Local Runner for Windows.
+  Binds to 127.0.0.1 by default (or 0.0.0.0 with -Lan for local Wi-Fi/hotspot sharing).
 #>
 param(
   [string]$Model = "",
@@ -10,10 +10,12 @@ param(
   [int]$Ctx = 8192,
   [int]$GpuLayers = 99,
   [int]$Threads = 0,
+  [switch]$Lan,
   [switch]$Offline,
   [switch]$DownloadOnly,
   [switch]$List,
-  [switch]$UseVulkan
+  [switch]$UseVulkan,
+  [switch]$NoBrowser
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,6 +25,9 @@ $CatalogPath = Join-Path $KitDir "models\catalog.json"
 $ModelsDir = Join-Path $KitDir "models"
 $BinDir = Join-Path $KitDir "bin"
 $UiDir = Join-Path $KitDir "ui"
+$WorkspaceDir = Join-Path $KitDir "workspace"
+$MapsDir = Join-Path $KitDir "maps"
+$Companion = Join-Path $KitDir "scripts\blackout_server.py"
 
 $Catalog = Get-Content -Raw -Path $CatalogPath -Encoding UTF8 | ConvertFrom-Json
 
@@ -32,7 +37,8 @@ function Show-Models {
   foreach ($m in $Catalog.models) {
     $localPath = Join-Path $ModelsDir $m.filename
     $mark = if (Test-Path $localPath) { "[LOCAL]" } else { "[DOWNLOAD]" }
-    Write-Host ("  {0}) [{1,-11}] {2,-28} {3,5:N2} GB  {4}  {5}" -f $i, $m.tier, $m.id, $m.size_gb, $mark, $m.name)
+    $vis = if ($m.vision) { " [VISION]" } else { "" }
+    Write-Host ("  {0,2}) [{1,-11}] {2,-28} {3,5:N2} GB  {4,-10} {5}{6}" -f $i, $m.tier, $m.id, $m.size_gb, $mark, $m.name, $vis)
     $i++
   }
 }
@@ -40,6 +46,14 @@ function Show-Models {
 if ($List) {
   Show-Models
   exit 0
+}
+
+function Find-Python {
+  foreach ($cmd in @("python", "python3", "py")) {
+    $found = Get-Command $cmd -ErrorAction SilentlyContinue
+    if ($found) { return $found.Source }
+  }
+  throw "Python 3 is required for Blackout v2 companion server. Install Python 3 from python.org."
 }
 
 function Find-LlamaServer {
@@ -95,32 +109,42 @@ function Ensure-LlamaServer {
   return $bin
 }
 
+function Ensure-VerifiedFile([string]$DestPath, [string]$Url, [string]$ExpectedSha, [string]$Label) {
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $DestPath) | Out-Null
+  if (-not (Test-Path $DestPath)) {
+    if ($Offline) { throw "$DestPath not found and -Offline mode is enabled." }
+    Write-Host "Downloading $Label..."
+    Invoke-WebRequest -Uri $Url -OutFile "$DestPath.part" -UseBasicParsing
+    Move-Item -Force "$DestPath.part" $DestPath
+  }
+  Write-Host "Verifying SHA-256 for $Label..."
+  $actual = (Get-FileHash -Algorithm SHA256 -Path $DestPath).Hash.ToLowerInvariant()
+  if ($actual -ne $ExpectedSha.ToLowerInvariant()) {
+    Move-Item -Force $DestPath "$DestPath.bad"
+    throw "FATAL: SHA-256 mismatch for $Label! Expected $ExpectedSha, got $actual."
+  }
+  Write-Host "Verified SHA-256 OK: $Label"
+}
+
 function Resolve-AndVerifyModel([string]$Target) {
-  if (Test-Path $Target) { return (Resolve-Path $Target).Path }
+  if (Test-Path $Target) {
+    $resolved = (Resolve-Path $Target).Path
+    return @{ Path = $resolved; Mmproj = ""; Name = (Split-Path -Leaf $resolved); Vision = $false }
+  }
 
   $entry = $Catalog.models | Where-Object { $_.id -eq $Target } | Select-Object -First 1
   if (-not $entry) { throw "Model '$Target' not found as a local file or catalog ID." }
 
-  New-Item -ItemType Directory -Force -Path $ModelsDir | Out-Null
   $modelPath = Join-Path $ModelsDir $entry.filename
+  Ensure-VerifiedFile $modelPath $entry.download_url $entry.sha256 "$($entry.filename) ($($entry.size_gb) GB)"
 
-  if (-not (Test-Path $modelPath)) {
-    if ($Offline) {
-      throw "Model $modelPath not found and -Offline mode is enabled."
-    }
-    Write-Host "Downloading $($entry.filename) ($($entry.size_gb) GB)..."
-    Invoke-WebRequest -Uri $entry.download_url -OutFile "$modelPath.part" -UseBasicParsing
-    Move-Item -Force "$modelPath.part" $modelPath
+  $mmprojPath = ""
+  if ($entry.mmproj_filename -and $entry.mmproj_url -and $entry.mmproj_sha256) {
+    $mmprojPath = Join-Path $ModelsDir $entry.mmproj_filename
+    Ensure-VerifiedFile $mmprojPath $entry.mmproj_url $entry.mmproj_sha256 "$($entry.mmproj_filename) (vision projector)"
   }
 
-  Write-Host "Verifying model SHA-256 for $($entry.filename)..."
-  $actual = (Get-FileHash -Algorithm SHA256 -Path $modelPath).Hash.ToLowerInvariant()
-  if ($actual -ne $entry.sha256.ToLowerInvariant()) {
-    Move-Item -Force $modelPath "$modelPath.bad"
-    throw "FATAL: Model SHA-256 mismatch! Expected $($entry.sha256), got $actual. The corrupt file was moved to $modelPath.bad. Re-run to download it again."
-  }
-  Write-Host "Model SHA-256 verified OK."
-  return $modelPath
+  return @{ Path = $modelPath; Mmproj = $mmprojPath; Name = $entry.name; Vision = [bool]$entry.vision }
 }
 
 if ([string]::IsNullOrWhiteSpace($Model)) {
@@ -138,33 +162,81 @@ if ([string]::IsNullOrWhiteSpace($Model)) {
   }
 }
 
+$PythonBin = Find-Python
 $ServerBin = Ensure-LlamaServer
-$ModelPath = Resolve-AndVerifyModel $Model
+$ModelInfo = Resolve-AndVerifyModel $Model
 
 if ($DownloadOnly) {
-  Write-Host "Ready (offline): runtime=$ServerBin model=$ModelPath"
+  Write-Host "Ready (offline): runtime=$ServerBin model=$($ModelInfo.Path) mmproj=$($ModelInfo.Mmproj)"
   exit 0
 }
 
-$ArgsList = @(
-  "-m", $ModelPath,
-  "--host", "127.0.0.1",
+$LlamaPort = $Port + 1
+New-Item -ItemType Directory -Force -Path $WorkspaceDir | Out-Null
+New-Item -ItemType Directory -Force -Path $MapsDir | Out-Null
+
+$LlamaArgs = @("-m", $ModelInfo.Path, "--host", "127.0.0.1", "--port", "$LlamaPort", "-c", "$Ctx", "-ngl", "$GpuLayers")
+if ($ModelInfo.Mmproj) { $LlamaArgs += @("--mmproj", $ModelInfo.Mmproj) }
+if ($Threads -gt 0) { $LlamaArgs += @("-t", "$Threads") }
+
+$CompanionArgs = @(
+  $Companion,
   "--port", "$Port",
-  "-c", "$Ctx",
-  "-ngl", "$GpuLayers",
-  "--path", $UiDir
+  "--llama-url", "http://127.0.0.1:$LlamaPort",
+  "--ui-dir", $UiDir,
+  "--workspace-dir", $WorkspaceDir,
+  "--maps-dir", $MapsDir,
+  "--model-name", $ModelInfo.Name
 )
-if ($Threads -gt 0) {
-  $ArgsList += @("-t", "$Threads")
+if ($ModelInfo.Vision) { $CompanionArgs += "--vision" }
+if ($Lan) { $CompanionArgs += "--lan" }
+
+$LanIp = (& $PythonBin $Companion --lan-ip 2>$null)
+if (-not $LanIp) { $LanIp = "127.0.0.1" }
+$LocalUrl = "http://127.0.0.1:$Port"
+$LanUrl = "http://" + $LanIp + ":" + $Port
+
+Write-Host ""
+Write-Host "=================================================="
+Write-Host " Blackout v2 — Free, unrestricted offline AI"
+Write-Host " Model:     $($ModelInfo.Name)"
+if ($ModelInfo.Vision) { Write-Host " Vision:    ENABLED (drop photos into chat)" }
+Write-Host " Local URL: $LocalUrl"
+if ($Lan) {
+  Write-Host " Wi-Fi URL: $LanUrl  (LAN / Hotspot mode)"
+} else {
+  Write-Host " Bind:      127.0.0.1 ONLY (add -Lan to share on Wi-Fi)"
 }
-
-Write-Host ""
 Write-Host "=================================================="
-Write-Host " Open AI Kit — Local Offline Server"
-Write-Host " Model: $ModelPath"
-Write-Host " URL:   http://127.0.0.1:$Port"
-Write-Host " Bind:  127.0.0.1 ONLY (zero telemetry)"
-Write-Host "=================================================="
+if ($Lan) {
+  Write-Host ""
+  Write-Host "Scan from any phone on the same Wi-Fi or hotspot:"
+  & $PythonBin $Companion --qr $LanUrl
+}
 Write-Host ""
 
-& $ServerBin @ArgsList
+$LlamaProc = Start-Process -FilePath $ServerBin -ArgumentList $LlamaArgs -PassThru -NoNewWindow
+try {
+  if (-not $NoBrowser) {
+    Write-Host " Opening $LocalUrl in your browser when ready (use -NoBrowser to disable)..."
+    try {
+      $null = Start-Job -ScriptBlock {
+        param($Url)
+        for ($i = 0; $i -lt 60; $i++) {
+          try {
+            $null = Invoke-WebRequest -Uri "$Url/health" -UseBasicParsing -TimeoutSec 2
+            Start-Process $Url
+            return
+          } catch {
+            Start-Sleep -Milliseconds 500
+          }
+        }
+      } -ArgumentList $LocalUrl
+    } catch {}
+  }
+  & $PythonBin @CompanionArgs
+} finally {
+  if ($LlamaProc -and -not $LlamaProc.HasExited) {
+    Stop-Process -Id $LlamaProc.Id -Force -ErrorAction SilentlyContinue
+  }
+}
