@@ -1,4 +1,6 @@
-# Verified Open-Weight Model Catalog
+# Blackout — Verified Open-Weight Model Catalog
+
+*Free, unrestricted AI that runs with your Wi-Fi off.* · [github.com/mg528/blackout-ai](https://github.com/mg528/blackout-ai)
 
 This catalog lists unrestricted / abliterated community builds alongside the latest **official Qwen** open-weight releases. Every model below is an open-weight GGUF file whose download URL, exact byte size, and LFS SHA-256 digest were verified directly against the Hugging Face API on **2026-12-19**.
 

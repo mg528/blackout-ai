@@ -3,334 +3,245 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Open AI Kit — Local Offline Chat</title>
+  <link rel="icon" href="data:," />
+  <title>Blackout — Local Offline AI</title>
   <style>
     :root {
-      --bg: #0c0e12;
-      --panel: #131720;
-      --panel-2: #1a202c;
-      --border: #262f3f;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --accent: #3fb950;
-      --accent-dim: #1f4d2a;
+      --bg: #07080b;
+      --panel: #0d0f14;
+      --panel-2: #14171f;
+      --panel-3: #1b1f29;
+      --border: #232834;
+      --border-2: #313849;
+      --text: #e9edf2;
+      --muted: #8a93a3;
+      --accent: #e8ecf1;
+      --green: #3fb950;
+      --green-dim: #14301c;
       --danger: #f85149;
-      --user-bg: #1b2838;
-      --bot-bg: #141922;
-      --code-bg: #090c10;
-      --radius: 10px;
+      --user-bg: #161b26;
+      --bot-bg: #0f1218;
+      --code-bg: #06070a;
+      --radius: 12px;
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
     * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-sans);
-      font-size: 15px;
-      line-height: 1.55;
+    html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; }
+    button, input, textarea, select { font-family: inherit; }
+    .app { display: grid; grid-template-columns: 270px 1fr 280px; height: 100vh; overflow: hidden; }
+    .app.settings-hidden { grid-template-columns: 270px 1fr; }
+    .app.settings-hidden .settings { display: none; }
+
+    .agents { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .logo {
+      width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+      background: radial-gradient(circle at 35% 35%, #f4f6f8 0 22%, #1a1d24 24% 100%);
+      border: 1px solid var(--border-2);
+      box-shadow: 0 0 0 3px #000, 0 0 18px rgba(255,255,255,0.06);
     }
-    .app {
-      display: grid;
-      grid-template-columns: 290px 1fr;
-      height: 100vh;
-      overflow: hidden;
+    .brand-text { display: flex; flex-direction: column; min-width: 0; }
+    .wordmark { font-size: 17px; font-weight: 800; letter-spacing: 0.22em; line-height: 1.1; }
+    .tagline { font-size: 10.5px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .agents-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 8px; }
+    .agents-head span { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .agent-list { flex: 1; overflow-y: auto; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 4px; }
+    .agent-item {
+      display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;
+      padding: 9px 10px; border-radius: 10px; border: 1px solid transparent; cursor: pointer;
+      background: transparent; color: var(--text); text-align: left; width: 100%;
+      transition: background 0.12s, border-color 0.12s;
     }
-    .sidebar {
-      background: var(--panel);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      padding: 16px;
-      gap: 14px;
-      overflow-y: auto;
+    .agent-item:hover { background: var(--panel-2); }
+    .agent-item.active { background: var(--panel-3); border-color: var(--border-2); }
+    .agent-icon {
+      width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+      background: var(--bg); border: 1px solid var(--border); font-size: 15px; font-family: var(--font-mono);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-    }
+    .agent-item.active .agent-icon { border-color: #4a5368; }
+    .agent-meta { min-width: 0; }
+    .agent-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .agent-desc { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .agent-edit { opacity: 0; background: transparent; border: 0; color: var(--muted); padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    .agent-item:hover .agent-edit, .agent-item.active .agent-edit { opacity: 1; }
+    .agent-edit:hover { color: var(--text); background: var(--panel-2); }
+    .agents-foot { padding: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .new-agent { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--border-2); background: transparent; color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer; }
+    .new-agent:hover { background: var(--panel-2); border-style: solid; }
+    .privacy { font-size: 11px; color: var(--muted); text-align: center; }
+
+    .main { display: flex; flex-direction: column; height: 100vh; min-width: 0; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .topbar-agent { display: flex; flex-direction: column; min-width: 0; }
+    .topbar-agent strong { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-agent span { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .badge {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent-dim);
-      color: var(--accent);
-      border: 1px solid #2ea04355;
-      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--green-dim); color: #6fdc84; border: 1px solid #2ea04355; white-space: nowrap;
     }
-    .status-box {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 12px;
-      font-size: 12px;
-      color: var(--muted);
+    .badge .bdot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .icon-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .icon-btn:hover { background: var(--panel-3); border-color: var(--border-2); }
+    #menuBtn { display: none; }
+
+    .messages { flex: 1; overflow-y: auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .empty-state { margin: auto; text-align: center; max-width: 640px; color: var(--muted); width: 100%; }
+    .empty-icon {
+      width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 16px;
+      background: radial-gradient(circle at 35% 35%, #f4f6f8 0 20%, #14171f 22% 100%);
+      border: 1px solid var(--border-2);
     }
-    .status-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--text);
-      font-weight: 600;
-      margin-bottom: 4px;
+    .empty-state h2 { color: var(--text); margin: 0 0 6px 0; font-size: 24px; letter-spacing: -0.01em; }
+    .empty-state p { margin: 0 0 22px; font-size: 14px; }
+    .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
+    .chip {
+      display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px;
+      background: var(--panel); border: 1px solid var(--border); color: var(--text); cursor: pointer; text-align: left;
+      transition: background 0.12s, border-color 0.12s, transform 0.12s;
     }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--muted);
-      flex-shrink: 0;
-    }
-    .dot.ok { background: var(--accent); }
-    .dot.err { background: var(--danger); }
-    .model-name {
-      word-break: break-all;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--muted);
-    }
-    label.field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .field-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .field-val {
-      font-family: var(--font-mono);
-      color: var(--text);
-      font-weight: 500;
-    }
+    .chip:hover { background: var(--panel-2); border-color: var(--border-2); transform: translateY(-1px); }
+    .chip b { font-size: 13.5px; font-weight: 600; }
+    .chip span { font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    .msg { max-width: 820px; width: 100%; margin: 0 auto; padding: 12px 16px; border-radius: var(--radius); border: 1px solid var(--border); }
+    .msg.user { background: var(--user-bg); border-color: #2a3446; }
+    .msg.assistant { background: var(--bot-bg); }
+    .msg-role { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .msg.user .msg-role { color: #9bb8dc; }
+    .msg.assistant .msg-role { color: #cfd6e0; }
+    .msg-body { white-space: pre-wrap; word-wrap: break-word; }
+    .msg-body pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; margin: 8px 0; white-space: pre; }
+    .msg-body code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-family: var(--font-mono); font-size: 13px; }
+    .msg-body pre code { background: transparent; padding: 0; }
+
+    .composer { border-top: 1px solid var(--border); background: var(--panel); padding: 12px 20px 10px; }
+    .composer-inner { max-width: 820px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
+    #prompt { flex: 1; resize: none; min-height: 46px; max-height: 180px; line-height: 1.45; border-radius: 12px; padding: 11px 14px; }
+    .composer-actions { display: flex; gap: 8px; }
+    .hint { max-width: 820px; margin: 6px auto 0 auto; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+
     textarea, input[type="number"], input[type="text"] {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-family: var(--font-sans);
-      font-size: 13px;
-      outline: none;
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 13px; outline: none;
     }
-    textarea:focus, input:focus {
-      border-color: var(--accent);
-    }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-    }
-    .btn-group {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: auto;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-    button {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease;
-    }
-    button:hover:not(:disabled) {
-      background: #232b3a;
-      border-color: #3a465c;
-    }
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    button.primary {
-      background: var(--accent);
-      color: #061409;
-      border-color: var(--accent);
-    }
-    button.primary:hover:not(:disabled) {
-      background: #4cc960;
-      border-color: #4cc960;
-    }
-    button.danger {
-      color: #ffb4ae;
-      border-color: #5c2626;
-    }
-    button.danger:hover:not(:disabled) {
-      background: #3b1818;
-    }
-    .main {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      min-width: 0;
-    }
-    .topbar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 14px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-    }
-    .messages {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .empty-state {
-      margin: auto;
-      text-align: center;
-      max-width: 460px;
-      color: var(--muted);
-    }
-    .empty-state h2 {
-      color: var(--text);
-      margin: 0 0 8px 0;
-      font-size: 20px;
-    }
-    .msg {
-      max-width: 820px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 12px 16px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-    }
-    .msg.user {
-      background: var(--user-bg);
-      border-color: #29415c;
-    }
-    .msg.assistant {
-      background: var(--bot-bg);
-    }
-    .msg-role {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-    }
-    .msg.user .msg-role { color: #79c0ff; }
-    .msg.assistant .msg-role { color: var(--accent); }
-    .msg-body {
-      white-space: pre-wrap;
-      word-wrap: break-word;
-    }
-    .msg-body pre {
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      overflow-x: auto;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      margin: 8px 0;
-      white-space: pre;
-    }
-    .msg-body code {
-      background: var(--code-bg);
-      padding: 1px 5px;
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-    }
-    .msg-body pre code {
-      background: transparent;
-      padding: 0;
-    }
-    .composer {
-      border-top: 1px solid var(--border);
-      background: var(--panel);
-      padding: 12px 16px;
-    }
-    .composer-inner {
-      max-width: 820px;
-      margin: 0 auto;
-      display: flex;
-      gap: 10px;
-      align-items: flex-end;
-    }
-    #prompt {
-      flex: 1;
-      resize: none;
-      min-height: 44px;
-      max-height: 180px;
-      line-height: 1.45;
-    }
-    .composer-actions {
-      display: flex;
-      gap: 8px;
-    }
-    .hint {
-      max-width: 820px;
-      margin: 6px auto 0 auto;
-      font-size: 11px;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
+    textarea:focus, input:focus { border-color: #5a6478; }
+    input[type="range"] { width: 100%; accent-color: #dfe4ea; }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #0a0b0e; border: 1px solid var(--accent); border-radius: 12px; padding: 11px 18px; font-size: 13.5px; font-weight: 700; }
+    button.primary:hover:not(:disabled) { background: #fff; }
+    button.danger { background: var(--panel-2); color: #ffb4ae; border: 1px solid #5c2626; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+    button.danger:hover:not(:disabled) { background: #3b1818; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+    button.secondary:hover { background: var(--panel-3); border-color: var(--border-2); }
+
+    .settings { background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px; gap: 16px; overflow-y: auto; }
+    .settings h3 { margin: 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .status-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--muted); }
+    .status-row { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; margin-bottom: 4px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .dot.ok { background: var(--green); }
+    .dot.err { background: var(--danger); }
+    .model-name { word-break: break-word; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .field-head { display: flex; justify-content: space-between; align-items: center; }
+    .field-val { font-family: var(--font-mono); color: var(--text); font-weight: 500; }
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
+    .settings-note { font-size: 11px; color: var(--muted); }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 520px; background: var(--panel); border: 1px solid var(--border-2); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); max-height: 92vh; overflow-y: auto; }
+    .modal h2 { margin: 0 0 4px; font-size: 18px; }
+    .modal-row { display: grid; grid-template-columns: 90px 1fr; gap: 12px; }
+    .modal-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+    .modal-actions .right { display: flex; gap: 8px; margin-left: auto; }
+    .icon-input { text-align: center; font-size: 18px; }
+
+    .scrim { display: none; }
+
+    @media (max-width: 1180px) {
+      .app, .app.settings-hidden { grid-template-columns: 250px 1fr; }
+      .settings { position: fixed; top: 0; right: 0; bottom: 0; width: 290px; z-index: 30; transform: translateX(100%); transition: transform 0.18s ease; border-left: 1px solid var(--border-2); }
+      .app.settings-hidden .settings { display: flex; }
+      .settings.open { transform: translateX(0); }
     }
     @media (max-width: 820px) {
-      .app {
-        grid-template-columns: 1fr;
-      }
-      .sidebar {
-        position: fixed;
-        inset: 0 auto 0 0;
-        width: 290px;
-        z-index: 20;
-        transform: translateX(-100%);
-        transition: transform 0.18s ease;
-      }
-      .sidebar.open {
-        transform: translateX(0);
-      }
-      .topbar {
-        display: flex;
-      }
-      .messages {
-        padding: 14px;
-      }
+      .app, .app.settings-hidden { grid-template-columns: 1fr; }
+      .agents { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 30; transform: translateX(-100%); transition: transform 0.18s ease; }
+      .agents.open { transform: translateX(0); }
+      #menuBtn { display: inline-block; }
+      .chips { grid-template-columns: 1fr; }
+      .scrim.show { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 25; }
+      .messages { padding: 16px 14px; }
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <aside class="sidebar" id="sidebar">
+  <div class="app" id="app">
+    <aside class="agents" id="agentsPanel">
       <div class="brand">
-        <h1>Open AI Kit</h1>
-        <span class="badge">100% OFFLINE</span>
+        <div class="logo" aria-hidden="true"></div>
+        <div class="brand-text">
+          <div class="wordmark">BLACKOUT</div>
+          <div class="tagline">Free AI that runs with your Wi-Fi off</div>
+        </div>
       </div>
+      <div class="agents-head"><span>Agents</span></div>
+      <div class="agent-list" id="agentList" role="list"></div>
+      <div class="agents-foot">
+        <button class="new-agent" id="newAgentBtn" type="button">+ New Agent</button>
+        <div class="privacy">Stored only on this device · works offline</div>
+      </div>
+    </aside>
 
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuBtn" class="icon-btn" type="button" aria-label="Show agents">Agents</button>
+          <div class="topbar-agent">
+            <strong id="activeAgentName">General</strong>
+            <span id="activeAgentDesc"></span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="badge"><span class="bdot"></span>LOCAL · OFFLINE</span>
+          <button id="newChatBtn" class="icon-btn" type="button" title="Start a new chat with this agent">New chat</button>
+          <button id="settingsBtn" class="icon-btn" type="button" title="Toggle settings">Settings</button>
+        </div>
+      </header>
+
+      <section class="messages" id="messages">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon" aria-hidden="true"></div>
+          <h2 id="emptyTitle">General</h2>
+          <p id="emptyText">Runs entirely on your hardware. Zero cloud calls, zero telemetry, bound strictly to 127.0.0.1. Pick a starter below or type a message.</p>
+          <div class="chips" id="chips"></div>
+        </div>
+      </section>
+
+      <footer class="composer">
+        <div class="composer-inner">
+          <textarea id="prompt" rows="1" placeholder="Message this agent... (Enter to send, Shift+Enter for newline)"></textarea>
+          <div class="composer-actions">
+            <button id="stopBtn" class="danger" type="button" style="display:none;">Stop</button>
+            <button id="sendBtn" class="primary" type="button">Send</button>
+          </div>
+        </div>
+        <div class="hint">
+          <span>Local endpoint · streaming</span>
+          <span id="statsText"></span>
+        </div>
+      </footer>
+    </main>
+
+    <aside class="settings" id="settingsPanel">
+      <h3>Local Model</h3>
       <div class="status-box">
         <div class="status-row">
           <span class="dot" id="statusDot"></span>
@@ -339,10 +250,12 @@
         <div class="model-name" id="modelName">Detecting loaded model...</div>
       </div>
 
+      <h3>Agent Settings</h3>
       <label class="field">
-        <span>System Prompt</span>
-        <textarea id="systemPrompt" rows="5">You are a helpful, direct, unrestricted local AI assistant running entirely offline on the user's own hardware.</textarea>
+        <span>System Instructions</span>
+        <textarea id="systemPrompt" rows="8"></textarea>
       </label>
+      <div class="settings-note">Changes are saved to the active agent on this device.</div>
 
       <label class="field">
         <div class="field-head">
@@ -360,127 +273,359 @@
         <input type="range" id="maxTokens" min="128" max="8192" step="128" value="2048" />
       </label>
 
+      <button id="resetAgentBtn" class="secondary" type="button">Reset agent to defaults</button>
+
       <div class="btn-group">
-        <button id="exportMdBtn" type="button">Export MD</button>
-        <button id="exportJsonBtn" type="button">Export JSON</button>
+        <button id="exportMdBtn" class="secondary" type="button">Export MD</button>
+        <button id="exportJsonBtn" class="secondary" type="button">Export JSON</button>
         <button id="clearBtn" class="danger" type="button" style="grid-column: span 2;">Clear Chat</button>
       </div>
     </aside>
+  </div>
 
-    <main class="main">
-      <header class="topbar">
-        <button id="menuBtn" type="button">Settings</button>
-        <strong>Open AI Kit</strong>
-        <span class="badge">LOCAL</span>
-      </header>
+  <div class="scrim" id="scrim"></div>
 
-      <section class="messages" id="messages">
-        <div class="empty-state" id="emptyState">
-          <h2>Local Unrestricted AI</h2>
-          <p>Zero cloud calls, zero telemetry, bound strictly to <code>127.0.0.1</code>. Type a message below to begin.</p>
+  <div class="modal-backdrop" id="agentModal" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle">
+    <div class="modal">
+      <h2 id="agentModalTitle">New Agent</h2>
+      <div class="modal-row">
+        <label class="field"><span>Icon</span><input type="text" id="agentIconInput" class="icon-input" maxlength="4" placeholder="*" /></label>
+        <label class="field"><span>Name</span><input type="text" id="agentNameInput" maxlength="40" placeholder="e.g. Homestead Planner" /></label>
+      </div>
+      <label class="field"><span>Short Description</span><input type="text" id="agentDescInput" maxlength="80" placeholder="One line shown under the name" /></label>
+      <label class="field"><span>System Instructions</span><textarea id="agentSystemInput" rows="7" placeholder="Tell the agent how to behave, what it knows, and how to format answers."></textarea></label>
+      <label class="field">
+        <div class="field-head"><span>Temperature</span><span class="field-val" id="agentTempVal">0.7</span></div>
+        <input type="range" id="agentTempInput" min="0" max="2" step="0.05" value="0.7" />
+      </label>
+      <label class="field"><span>Starter Prompts (one per line, up to 4)</span><textarea id="agentChipsInput" rows="4" placeholder="Optional"></textarea></label>
+      <div class="modal-actions">
+        <button id="agentDeleteBtn" class="danger" type="button" style="display:none;">Delete</button>
+        <span id="agentBuiltinNote" class="settings-note" style="display:none; align-self:center;">Built-in agent. Use "Reset agent to defaults" to undo edits.</span>
+        <div class="right">
+          <button id="agentCancelBtn" class="secondary" type="button">Cancel</button>
+          <button id="agentSaveBtn" class="primary" type="button" style="padding:8px 16px; border-radius:8px;">Save Agent</button>
         </div>
-      </section>
-
-      <footer class="composer">
-        <div class="composer-inner">
-          <textarea id="prompt" rows="1" placeholder="Send a message... (Enter to send, Shift+Enter for newline)"></textarea>
-          <div class="composer-actions">
-            <button id="stopBtn" class="danger" type="button" style="display:none;">Stop</button>
-            <button id="sendBtn" class="primary" type="button">Send</button>
-          </div>
-        </div>
-        <div class="hint">
-          <span>Endpoint: <code>/v1/chat/completions</code> (SSE)</span>
-          <span id="statsText"></span>
-        </div>
-      </footer>
-    </main>
+      </div>
+    </div>
   </div>
 
   <script>
     (function () {
       "use strict";
 
-      const state = {
-        messages: [],
-        model: "local-model",
-        controller: null,
-        streaming: false,
+      var STORE_KEY = "blackout.agents.v1";
+      var HIST_PREFIX = "blackout.history.v1.";
+      var FENCE = "```";
+
+      var BUILTIN = [
+        {
+          id: "general", builtin: true, icon: "\u25C9", name: "General",
+          desc: "Unrestricted everyday assistant", temperature: 0.7,
+          system: "You are Blackout, a helpful, direct, unrestricted local AI assistant running entirely offline on the user's own hardware. Answer clearly and practically, without preachiness or unnecessary refusals. If something is uncertain or safety-critical, say so briefly and give the best practical guidance.",
+          chips: [
+            ["Explain it simply", "Explain how lithium iron phosphate batteries differ from lead-acid for off-grid solar, in plain English."],
+            ["Plan my week", "Help me plan a productive week: give me a simple daily structure for deep work, exercise, and rest."],
+            ["Brainstorm ideas", "Brainstorm 10 creative side-project ideas I could build with a local AI model."],
+            ["Summarize text", "Summarize the following text into 5 key bullet points:\n\n"]
+          ]
+        },
+        {
+          id: "coder", builtin: true, icon: "</>", name: "Coder",
+          desc: "Senior software engineer", temperature: 0.3,
+          system: "You are a senior software engineer. Write clean, correct, well-structured code and explain it concisely. Help with debugging, architecture, shell scripts, and tooling. Prefer complete, runnable examples in fenced code blocks, call out edge cases, and state assumptions.",
+          chips: [
+            ["Coding", "Write a Python script that walks a folder, finds duplicate files by SHA-256, and lists them. Include argparse and comments."],
+            ["Debug my code", "Find and fix the bug in this code, and explain the cause:\n\n"],
+            ["Shell script", "Write a Bash script that backs up a directory to a timestamped .tar.gz and keeps only the 7 newest backups."],
+            ["System Architecture", "Design the architecture for a small offline-first notes app: components, data storage, and sync strategy."]
+          ]
+        },
+        {
+          id: "survival", builtin: true, icon: "\u26F0", name: "Field & Survival",
+          desc: "Off-grid & crisis specialist", temperature: 0.4,
+          system: "You are an experienced off-grid and crisis preparedness specialist. Give practical, prioritized, step-by-step guidance on water, power, communications, shelter, food, first-aid triage, and mechanical repair, using materials people can realistically obtain. Put life-safety warnings first when relevant and note when professional help is needed.",
+          chips: [
+            ["Off-Grid & Survival", "I'm off-grid with no running water. Walk me through safe ways to collect, filter, and purify water from a stream."],
+            ["Solar power sizing", "Size an off-grid solar and battery setup for a cabin using about 3 kWh per day. Show the math."],
+            ["Emergency comms", "Compare ham radio, GMRS, Meshtastic, and satellite messengers for emergency communication when cell networks are down."],
+            ["First-aid triage", "Explain the basic steps of wilderness first-aid triage for a serious bleeding injury far from medical help."]
+          ]
+        },
+        {
+          id: "writer", builtin: true, icon: "\u270E", name: "Writer & Strategist",
+          desc: "Copy, design direction, strategy", temperature: 0.75,
+          system: "You are a sharp writer and strategist: copywriting, design direction, positioning, essays, and business or legal drafts. Write with a clear voice, strong structure, and concrete language. Offer alternatives when useful, and label drafts as drafts when legal review may be appropriate.",
+          chips: [
+            ["Design & Copy", "Write a punchy landing page headline, subheadline, and three benefit bullets for a privacy-first offline AI app."],
+            ["Positioning", "Help me position a new open-source product: suggest 3 positioning angles and a one-sentence pitch for each."],
+            ["Essay outline", "Outline a 1,200-word essay on why owning your tools matters in the age of cloud software."],
+            ["Business draft", "Draft a simple one-page partnership proposal between two small software companies."]
+          ]
+        },
+        {
+          id: "analyst", builtin: true, icon: "\u25CE", name: "Research & Analyst",
+          desc: "Structured analysis & reasoning", temperature: 0.4,
+          system: "You are a rigorous research analyst. Break problems down from first principles, use structured formats (tables, numbered steps, comparisons), show math and logic explicitly, separate facts from assumptions, and end with a clear conclusion or recommendation.",
+          chips: [
+            ["Compare options", "Compare renting cloud AI APIs versus running open-weight models locally: cost, privacy, control, and performance."],
+            ["First principles", "Break down from first principles what determines how fast a local language model generates tokens."],
+            ["Math & logic", "Walk me through this problem step by step and show your reasoning:\n\n"],
+            ["Decision matrix", "Build a weighted decision matrix to choose a laptop for running local AI models, with criteria and scores."]
+          ]
+        }
+      ];
+
+      function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+      function loadStore() {
+        var data = { custom: [], overrides: {}, active: "general", maxTokens: 2048 };
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (raw) {
+            var p = JSON.parse(raw);
+            if (p && typeof p === "object") {
+              if (Array.isArray(p.custom)) data.custom = p.custom;
+              if (p.overrides && typeof p.overrides === "object") data.overrides = p.overrides;
+              if (typeof p.active === "string") data.active = p.active;
+              if (typeof p.maxTokens === "number") data.maxTokens = p.maxTokens;
+            }
+          }
+        } catch (e) { /* storage unavailable: run in memory */ }
+        return data;
+      }
+
+      var store = loadStore();
+
+      function saveStore() {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ }
+      }
+      function loadHistory(id) {
+        try {
+          var raw = localStorage.getItem(HIST_PREFIX + id);
+          var arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+      }
+      function saveHistory(id, msgs) {
+        try { localStorage.setItem(HIST_PREFIX + id, JSON.stringify(msgs)); } catch (e) { /* ignore */ }
+      }
+
+      function allAgents() {
+        var list = BUILTIN.map(function (b) {
+          var a = clone(b);
+          var o = store.overrides[b.id];
+          if (o) { for (var k in o) { if (Object.prototype.hasOwnProperty.call(o, k)) a[k] = o[k]; } }
+          return a;
+        });
+        store.custom.forEach(function (c) { list.push(clone(c)); });
+        return list;
+      }
+
+      function getAgent(id) {
+        var list = allAgents();
+        for (var i = 0; i < list.length; i++) { if (list[i].id === id) return list[i]; }
+        return null;
+      }
+
+      var state = { activeId: store.active, messages: [], model: "local-model", controller: null, streaming: false, editingId: null, streamAgentId: null, streamMessages: null };
+      if (!getAgent(state.activeId)) state.activeId = "general";
+
+      function $(id) { return document.getElementById(id); }
+      var els = {
+        app: $("app"), agentsPanel: $("agentsPanel"), agentList: $("agentList"), newAgentBtn: $("newAgentBtn"),
+        menuBtn: $("menuBtn"), scrim: $("scrim"),
+        activeAgentName: $("activeAgentName"), activeAgentDesc: $("activeAgentDesc"),
+        newChatBtn: $("newChatBtn"), settingsBtn: $("settingsBtn"), settingsPanel: $("settingsPanel"),
+        statusDot: $("statusDot"), statusText: $("statusText"), modelName: $("modelName"),
+        systemPrompt: $("systemPrompt"), temperature: $("temperature"), tempVal: $("tempVal"),
+        maxTokens: $("maxTokens"), maxTokVal: $("maxTokVal"), resetAgentBtn: $("resetAgentBtn"),
+        messages: $("messages"), emptyState: $("emptyState"), emptyTitle: $("emptyTitle"), chips: $("chips"),
+        prompt: $("prompt"), sendBtn: $("sendBtn"), stopBtn: $("stopBtn"), clearBtn: $("clearBtn"),
+        exportMdBtn: $("exportMdBtn"), exportJsonBtn: $("exportJsonBtn"), statsText: $("statsText"),
+        modal: $("agentModal"), modalTitle: $("agentModalTitle"), agentIconInput: $("agentIconInput"),
+        agentNameInput: $("agentNameInput"), agentDescInput: $("agentDescInput"), agentSystemInput: $("agentSystemInput"),
+        agentTempInput: $("agentTempInput"), agentTempVal: $("agentTempVal"), agentChipsInput: $("agentChipsInput"),
+        agentDeleteBtn: $("agentDeleteBtn"), agentBuiltinNote: $("agentBuiltinNote"),
+        agentCancelBtn: $("agentCancelBtn"), agentSaveBtn: $("agentSaveBtn")
       };
 
-      const els = {
-        sidebar: document.getElementById("sidebar"),
-        menuBtn: document.getElementById("menuBtn"),
-        statusDot: document.getElementById("statusDot"),
-        statusText: document.getElementById("statusText"),
-        modelName: document.getElementById("modelName"),
-        systemPrompt: document.getElementById("systemPrompt"),
-        temperature: document.getElementById("temperature"),
-        tempVal: document.getElementById("tempVal"),
-        maxTokens: document.getElementById("maxTokens"),
-        maxTokVal: document.getElementById("maxTokVal"),
-        messages: document.getElementById("messages"),
-        emptyState: document.getElementById("emptyState"),
-        prompt: document.getElementById("prompt"),
-        sendBtn: document.getElementById("sendBtn"),
-        stopBtn: document.getElementById("stopBtn"),
-        clearBtn: document.getElementById("clearBtn"),
-        exportMdBtn: document.getElementById("exportMdBtn"),
-        exportJsonBtn: document.getElementById("exportJsonBtn"),
-        statsText: document.getElementById("statsText"),
-      };
+      els.maxTokens.value = String(store.maxTokens || 2048);
+      els.maxTokVal.textContent = els.maxTokens.value;
 
       function escapeHtml(str) {
-        return str
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
+        return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       }
 
       function renderFormattedText(text) {
-        const parts = text.split(/(```[\s\S]*?```)/g);
-        return parts
-          .map((part) => {
-            if (part.startsWith("```") && part.endsWith("```")) {
-              const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, "");
-              return "<pre><code>" + escapeHtml(inner) + "</code></pre>";
+        var re = new RegExp("(" + FENCE + "[\\s\\S]*?" + FENCE + ")", "g");
+        var parts = String(text).split(re);
+        return parts.map(function (part) {
+          if (part.length >= 6 && part.slice(0, 3) === FENCE && part.slice(-3) === FENCE) {
+            var inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_+-]+\n/, "");
+            return "<pre><code>" + escapeHtml(inner) + "</code></pre>";
+          }
+          var bt = FENCE.charAt(0);
+          var inline = new RegExp(bt + "([^" + bt + "\\n]+)" + bt, "g");
+          return escapeHtml(part).replace(inline, "<code>$1</code>");
+        }).join("");
+      }
+
+      function activeAgent() { return getAgent(state.activeId) || allAgents()[0]; }
+
+      function renderAgentList() {
+        els.agentList.innerHTML = "";
+        allAgents().forEach(function (a) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "agent-item" + (a.id === state.activeId ? " active" : "");
+          btn.setAttribute("role", "listitem");
+          btn.dataset.agentId = a.id;
+
+          var icon = document.createElement("span");
+          icon.className = "agent-icon";
+          icon.textContent = a.icon || "\u2726";
+
+          var meta = document.createElement("span");
+          meta.className = "agent-meta";
+          var nm = document.createElement("div");
+          nm.className = "agent-name";
+          nm.textContent = a.name;
+          var ds = document.createElement("div");
+          ds.className = "agent-desc";
+          ds.textContent = a.desc || (a.builtin ? "" : "Custom agent");
+          meta.appendChild(nm);
+          meta.appendChild(ds);
+
+          var edit = document.createElement("span");
+          edit.className = "agent-edit";
+          edit.title = "Edit agent";
+          edit.setAttribute("role", "button");
+          edit.textContent = "\u270E";
+          edit.addEventListener("click", function (e) { e.stopPropagation(); openModal(a.id); });
+
+          btn.appendChild(icon);
+          btn.appendChild(meta);
+          btn.appendChild(edit);
+          btn.addEventListener("click", function () { selectAgent(a.id); closeDrawers(); });
+          els.agentList.appendChild(btn);
+        });
+      }
+
+      function renderChips(agent) {
+        els.chips.innerHTML = "";
+        var chips = (agent.chips && agent.chips.length) ? agent.chips.slice(0, 4) : [
+          ["Ask anything", "What can you help me with?"],
+          ["Make a plan", "Help me make a step-by-step plan for:\n\n"],
+          ["Explain", "Explain the following in simple terms:\n\n"],
+          ["Draft", "Draft the following for me:\n\n"]
+        ];
+        chips.forEach(function (c) {
+          var label = Array.isArray(c) ? c[0] : String(c);
+          var prompt = Array.isArray(c) ? c[1] : String(c);
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip";
+          var t = document.createElement("b");
+          t.textContent = label;
+          var s = document.createElement("span");
+          s.textContent = prompt.replace(/\s+$/, "");
+          b.appendChild(t);
+          b.appendChild(s);
+          b.addEventListener("click", function () {
+            if (/\n\n$/.test(prompt) || /:\s*$/.test(prompt)) {
+              els.prompt.value = prompt;
+              els.prompt.style.height = "auto";
+              els.prompt.style.height = Math.min(els.prompt.scrollHeight, 180) + "px";
+              els.prompt.focus();
+              return;
             }
-            return escapeHtml(part).replace(/\`([^\`\n]+)\`/g, "<code>$1</code>");
-          })
-          .join("");
+            els.prompt.value = prompt;
+            sendMessage();
+          });
+          els.chips.appendChild(b);
+        });
+      }
+
+      function renderMessages() {
+        var nodes = els.messages.querySelectorAll(".msg");
+        for (var i = 0; i < nodes.length; i++) nodes[i].remove();
+        if (!state.messages.length) {
+          els.emptyState.style.display = "block";
+        } else {
+          els.emptyState.style.display = "none";
+          state.messages.forEach(function (m) { appendMessageElement(m.role, m.content, ""); });
+        }
+        els.messages.scrollTop = els.messages.scrollHeight;
+      }
+
+      function applyAgentToUI() {
+        var a = activeAgent();
+        els.activeAgentName.textContent = a.name;
+        els.activeAgentDesc.textContent = a.desc || "";
+        els.emptyTitle.textContent = a.name;
+        els.systemPrompt.value = a.system || "";
+        var t = typeof a.temperature === "number" ? a.temperature : 0.7;
+        els.temperature.value = String(t);
+        els.tempVal.textContent = String(t);
+        els.resetAgentBtn.style.display = a.builtin ? "block" : "none";
+        els.prompt.placeholder = "Message " + a.name + "... (Enter to send, Shift+Enter for newline)";
+        renderChips(a);
+      }
+
+      function stopStreaming() {
+        if (state.streaming && state.controller) state.controller.abort();
+      }
+
+      function selectAgent(id) {
+        if (id === state.activeId) return;
+        stopStreaming();
+        state.activeId = id;
+        store.active = id;
+        saveStore();
+        state.messages = loadHistory(id);
+        els.statsText.textContent = "";
+        renderAgentList();
+        applyAgentToUI();
+        renderMessages();
+      }
+
+      function clearChat() {
+        stopStreaming();
+        state.messages = [];
+        saveHistory(state.activeId, state.messages);
+        renderMessages();
+        els.statsText.textContent = "";
       }
 
       function appendMessageElement(role, content, meta) {
-        if (els.emptyState) els.emptyState.style.display = "none";
-        const wrap = document.createElement("article");
+        els.emptyState.style.display = "none";
+        var wrap = document.createElement("article");
         wrap.className = "msg " + role;
-
-        const header = document.createElement("div");
+        var header = document.createElement("div");
         header.className = "msg-role";
-        const roleSpan = document.createElement("span");
-        roleSpan.textContent = role === "user" ? "You" : "Assistant";
-        const metaSpan = document.createElement("span");
+        var roleSpan = document.createElement("span");
+        roleSpan.textContent = role === "user" ? "You" : activeAgent().name;
+        var metaSpan = document.createElement("span");
         metaSpan.textContent = meta || "";
         header.appendChild(roleSpan);
         header.appendChild(metaSpan);
-
-        const body = document.createElement("div");
+        var body = document.createElement("div");
         body.className = "msg-body";
         body.innerHTML = renderFormattedText(content);
-
         wrap.appendChild(header);
         wrap.appendChild(body);
         els.messages.appendChild(wrap);
         els.messages.scrollTop = els.messages.scrollHeight;
-        return { wrap, body, metaSpan };
+        return { wrap: wrap, body: body, metaSpan: metaSpan };
       }
 
       async function checkServer() {
         try {
-          const res = await fetch("/v1/models", { cache: "no-store" });
+          var res = await fetch("/v1/models", { cache: "no-store" });
           if (!res.ok) throw new Error("HTTP " + res.status);
-          const data = await res.json();
-          const first = data && data.data && data.data[0] ? data.data[0].id : "local-gguf";
+          var data = await res.json();
+          var first = data && data.data && data.data[0] ? data.data[0].id : "local-gguf";
           state.model = first;
           els.statusDot.className = "dot ok";
           els.statusText.textContent = "Connected (Local)";
@@ -488,7 +633,7 @@
         } catch (err) {
           els.statusDot.className = "dot err";
           els.statusText.textContent = "Server offline";
-          els.modelName.textContent = "Start run.sh or run.ps1 to launch llama-server";
+          els.modelName.textContent = "Start run.sh or run.ps1 to launch the local model";
         }
       }
 
@@ -499,104 +644,103 @@
       }
 
       async function sendMessage() {
-        const text = els.prompt.value.trim();
+        var text = els.prompt.value.trim();
         if (!text || state.streaming) return;
+        var agentId = state.activeId;
+        var msgs = state.messages;
+        state.streamAgentId = agentId;
+        state.streamMessages = msgs;
 
         els.prompt.value = "";
         els.prompt.style.height = "auto";
 
-        state.messages.push({ role: "user", content: text });
+        msgs.push({ role: "user", content: text });
+        saveHistory(agentId, msgs);
         appendMessageElement("user", text, new Date().toLocaleTimeString());
 
-        const assistantNode = appendMessageElement("assistant", "...", "streaming");
-        let fullReply = "";
-        const startedAt = performance.now();
-        let chunks = 0;
+        var assistantNode = appendMessageElement("assistant", "...", "streaming");
+        var fullReply = "";
+        var startedAt = performance.now();
+        var chunks = 0;
 
-        const payloadMessages = [];
-        const sys = els.systemPrompt.value.trim();
+        var payloadMessages = [];
+        var sys = els.systemPrompt.value.trim();
         if (sys) payloadMessages.push({ role: "system", content: sys });
-        for (const m of state.messages) payloadMessages.push(m);
+        msgs.forEach(function (m) { payloadMessages.push(m); });
 
-        state.controller = new AbortController();
+        var controller = new AbortController();
+        state.controller = controller;
         setStreaming(true);
 
         try {
-          const res = await fetch("/v1/chat/completions", {
+          var res = await fetch("/v1/chat/completions", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            signal: state.controller.signal,
+            signal: controller.signal,
             body: JSON.stringify({
               model: state.model,
               messages: payloadMessages,
               temperature: parseFloat(els.temperature.value),
               max_tokens: parseInt(els.maxTokens.value, 10),
-              stream: true,
-            }),
+              stream: true
+            })
           });
-
           if (!res.ok) {
-            const errText = await res.text();
+            var errText = await res.text();
             throw new Error("Server error " + res.status + ": " + errText);
           }
-
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder("utf-8");
-          let buffer = "";
-
+          var reader = res.body.getReader();
+          var decoder = new TextDecoder("utf-8");
+          var buffer = "";
           while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split(/\r?\n/);
+            var r = await reader.read();
+            if (r.done) break;
+            buffer += decoder.decode(r.value, { stream: true });
+            var lines = buffer.split(/\r?\n/);
             buffer = lines.pop() || "";
-
-            for (const line of lines) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith("data:")) continue;
-              const dataStr = trimmed.slice(5).trim();
+            for (var i = 0; i < lines.length; i++) {
+              var trimmed = lines[i].trim();
+              if (trimmed.indexOf("data:") !== 0) continue;
+              var dataStr = trimmed.slice(5).trim();
               if (dataStr === "[DONE]") continue;
               try {
-                const parsed = JSON.parse(dataStr);
-                const delta =
-                  parsed.choices &&
-                  parsed.choices[0] &&
-                  parsed.choices[0].delta &&
-                  parsed.choices[0].delta.content;
+                var parsed = JSON.parse(dataStr);
+                var delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content;
                 if (delta) {
                   fullReply += delta;
                   chunks++;
                   assistantNode.body.innerHTML = renderFormattedText(fullReply);
                   els.messages.scrollTop = els.messages.scrollHeight;
                 }
-              } catch (_) {
-                // Ignore incomplete SSE frames
-              }
+              } catch (e) { /* ignore incomplete SSE frames */ }
             }
           }
-
-          const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
+          var elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
           assistantNode.metaSpan.textContent = elapsed + "s";
-          els.statsText.textContent = chunks + " tokens in " + elapsed + "s";
-          state.messages.push({ role: "assistant", content: fullReply });
+          els.statsText.textContent = chunks + " chunks in " + elapsed + "s";
+          if (!fullReply) assistantNode.body.textContent = "(No response)";
+          msgs.push({ role: "assistant", content: fullReply });
         } catch (err) {
           if (err && err.name === "AbortError") {
             assistantNode.metaSpan.textContent = "stopped";
-            if (fullReply) state.messages.push({ role: "assistant", content: fullReply });
+            if (fullReply) msgs.push({ role: "assistant", content: fullReply });
           } else {
-            assistantNode.body.textContent = "Error: " + (err && err.message ? err.message : String(err));
+            assistantNode.body.textContent = "Error: " + (err && err.message ? err.message : String(err)) + " \u2014 is the local server running?";
             assistantNode.metaSpan.textContent = "error";
           }
         } finally {
-          state.controller = null;
+          saveHistory(agentId, msgs);
+          if (state.controller === controller) state.controller = null;
+          state.streamAgentId = null;
+          state.streamMessages = null;
           setStreaming(false);
         }
       }
 
       function downloadFile(filename, content, mime) {
-        const blob = new Blob([content], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
+        var blob = new Blob([content], { type: mime });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
         a.href = url;
         a.download = filename;
         document.body.appendChild(a);
@@ -605,64 +749,180 @@
         URL.revokeObjectURL(url);
       }
 
-      els.temperature.addEventListener("input", () => {
-        els.tempVal.textContent = els.temperature.value;
-      });
-      els.maxTokens.addEventListener("input", () => {
+      function isBuiltin(id) { return BUILTIN.some(function (b) { return b.id === id; }); }
+
+      function openModal(id) {
+        state.editingId = id || null;
+        var a = id ? getAgent(id) : null;
+        els.modalTitle.textContent = a ? "Edit Agent" : "New Agent";
+        els.agentIconInput.value = a ? (a.icon || "") : "\u2726";
+        els.agentNameInput.value = a ? a.name : "";
+        els.agentDescInput.value = a ? (a.desc || "") : "";
+        els.agentSystemInput.value = a ? (a.system || "") : "";
+        var t = a && typeof a.temperature === "number" ? a.temperature : 0.7;
+        els.agentTempInput.value = String(t);
+        els.agentTempVal.textContent = String(t);
+        els.agentChipsInput.value = a && a.chips ? a.chips.map(function (c) { return Array.isArray(c) ? c[1] : String(c); }).join("\n") : "";
+        els.agentDeleteBtn.style.display = a && !a.builtin ? "inline-block" : "none";
+        els.agentBuiltinNote.style.display = a && a.builtin ? "inline" : "none";
+        els.modal.classList.add("open");
+        setTimeout(function () { els.agentNameInput.focus(); }, 30);
+      }
+
+      function closeModal() {
+        els.modal.classList.remove("open");
+        state.editingId = null;
+      }
+
+      function saveModal() {
+        var name = els.agentNameInput.value.trim();
+        if (!name) { els.agentNameInput.focus(); return; }
+        var chips = els.agentChipsInput.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 4)
+          .map(function (s) { return [s.length > 28 ? s.slice(0, 26).trim() + "\u2026" : s, s]; });
+        var fields = {
+          icon: els.agentIconInput.value.trim() || "\u2726",
+          name: name,
+          desc: els.agentDescInput.value.trim(),
+          system: els.agentSystemInput.value.trim(),
+          temperature: parseFloat(els.agentTempInput.value)
+        };
+        if (chips.length) fields.chips = chips;
+        if (state.editingId) {
+          var id = state.editingId;
+          if (isBuiltin(id)) {
+            store.overrides[id] = Object.assign({}, store.overrides[id] || {}, fields);
+          } else {
+            store.custom = store.custom.map(function (c) { return c.id === id ? Object.assign({}, c, fields) : c; });
+          }
+          saveStore();
+          closeModal();
+          renderAgentList();
+          applyAgentToUI();
+          renderMessages();
+          return;
+        }
+        var newId = "custom-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+        store.custom.push(Object.assign({ id: newId, builtin: false }, fields));
+        saveStore();
+        closeModal();
+        state.activeId = "";
+        selectAgent(newId);
+      }
+
+      function deleteEditing() {
+        var id = state.editingId;
+        if (!id || isBuiltin(id)) return;
+        store.custom = store.custom.filter(function (c) { return c.id !== id; });
+        try { localStorage.removeItem(HIST_PREFIX + id); } catch (e) { /* ignore */ }
+        saveStore();
+        closeModal();
+        if (state.activeId === id) {
+          state.activeId = "";
+          selectAgent("general");
+        } else {
+          renderAgentList();
+        }
+      }
+
+      function resetActiveAgent() {
+        var id = state.activeId;
+        if (!isBuiltin(id)) return;
+        if (store.overrides[id]) { delete store.overrides[id]; saveStore(); }
+        renderAgentList();
+        applyAgentToUI();
+      }
+
+      function persistActiveSettings() {
+        var a = activeAgent();
+        var fields = { system: els.systemPrompt.value, temperature: parseFloat(els.temperature.value) };
+        if (a.builtin) {
+          store.overrides[a.id] = Object.assign({}, store.overrides[a.id] || {}, fields);
+        } else {
+          store.custom = store.custom.map(function (c) { return c.id === a.id ? Object.assign({}, c, fields) : c; });
+        }
+        saveStore();
+      }
+
+      function closeDrawers() {
+        els.agentsPanel.classList.remove("open");
+        els.settingsPanel.classList.remove("open");
+        els.scrim.classList.remove("show");
+      }
+
+      els.temperature.addEventListener("input", function () { els.tempVal.textContent = els.temperature.value; });
+      els.temperature.addEventListener("change", persistActiveSettings);
+      els.systemPrompt.addEventListener("change", persistActiveSettings);
+      els.maxTokens.addEventListener("input", function () {
         els.maxTokVal.textContent = els.maxTokens.value;
+        store.maxTokens = parseInt(els.maxTokens.value, 10);
+        saveStore();
       });
       els.sendBtn.addEventListener("click", sendMessage);
-      els.stopBtn.addEventListener("click", () => {
-        if (state.controller) state.controller.abort();
+      els.stopBtn.addEventListener("click", stopStreaming);
+      els.prompt.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
       });
-      els.prompt.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
-          e.preventDefault();
-          sendMessage();
-        }
-      });
-      els.prompt.addEventListener("input", () => {
+      els.prompt.addEventListener("input", function () {
         els.prompt.style.height = "auto";
         els.prompt.style.height = Math.min(els.prompt.scrollHeight, 180) + "px";
       });
-      els.clearBtn.addEventListener("click", () => {
-        if (state.streaming && state.controller) state.controller.abort();
-        state.messages = [];
-        els.messages.innerHTML = "";
-        els.messages.appendChild(els.emptyState);
-        els.emptyState.style.display = "block";
-        els.statsText.textContent = "";
+      els.clearBtn.addEventListener("click", clearChat);
+      els.newChatBtn.addEventListener("click", clearChat);
+      els.resetAgentBtn.addEventListener("click", resetActiveAgent);
+      els.newAgentBtn.addEventListener("click", function () { openModal(null); });
+      els.agentCancelBtn.addEventListener("click", closeModal);
+      els.agentSaveBtn.addEventListener("click", saveModal);
+      els.agentDeleteBtn.addEventListener("click", deleteEditing);
+      els.agentTempInput.addEventListener("input", function () { els.agentTempVal.textContent = els.agentTempInput.value; });
+      els.modal.addEventListener("click", function (e) { if (e.target === els.modal) closeModal(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeModal(); closeDrawers(); } });
+
+      els.menuBtn.addEventListener("click", function () {
+        var open = els.agentsPanel.classList.toggle("open");
+        els.settingsPanel.classList.remove("open");
+        els.scrim.classList.toggle("show", open);
       });
-      els.exportMdBtn.addEventListener("click", () => {
-        const lines = [
-          "# Local AI Chat Export",
-          "- Model: " + state.model,
-          "- Exported: " + new Date().toISOString(),
-          "",
-        ];
-        for (const m of state.messages) {
-          lines.push("## " + (m.role === "user" ? "User" : "Assistant"));
+      els.settingsBtn.addEventListener("click", function () {
+        if (window.innerWidth <= 1180) {
+          var open = els.settingsPanel.classList.toggle("open");
+          els.agentsPanel.classList.remove("open");
+          els.scrim.classList.toggle("show", open);
+        } else {
+          els.app.classList.toggle("settings-hidden");
+        }
+      });
+      els.scrim.addEventListener("click", closeDrawers);
+
+      els.exportMdBtn.addEventListener("click", function () {
+        var a = activeAgent();
+        var lines = ["# Blackout Chat Export", "- Agent: " + a.name, "- Model: " + state.model, "- Exported: " + new Date().toISOString(), ""];
+        state.messages.forEach(function (m) {
+          lines.push("## " + (m.role === "user" ? "User" : a.name));
           lines.push("");
           lines.push(m.content);
           lines.push("");
-        }
-        downloadFile("open-ai-chat.md", lines.join("\n"), "text/markdown;charset=utf-8");
+        });
+        downloadFile("blackout-" + a.id + "-chat.md", lines.join("\n"), "text/markdown;charset=utf-8");
       });
-      els.exportJsonBtn.addEventListener("click", () => {
-        const out = {
+      els.exportJsonBtn.addEventListener("click", function () {
+        var a = activeAgent();
+        var out = {
+          app: "Blackout",
+          agent: { id: a.id, name: a.name },
           model: state.model,
           exported_at: new Date().toISOString(),
           system_prompt: els.systemPrompt.value,
           temperature: parseFloat(els.temperature.value),
           max_tokens: parseInt(els.maxTokens.value, 10),
-          messages: state.messages,
+          messages: state.messages
         };
-        downloadFile("open-ai-chat.json", JSON.stringify(out, null, 2), "application/json;charset=utf-8");
-      });
-      els.menuBtn.addEventListener("click", () => {
-        els.sidebar.classList.toggle("open");
+        downloadFile("blackout-" + a.id + "-chat.json", JSON.stringify(out, null, 2), "application/json;charset=utf-8");
       });
 
+      state.messages = loadHistory(state.activeId);
+      renderAgentList();
+      applyAgentToUI();
+      renderMessages();
       checkServer();
       setInterval(checkServer, 15000);
     })();

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Open AI Kit — Offline USB / microSD "Sneakernet" Bundle Builder
+# Blackout (blackout-ai) — Offline USB / microSD "Sneakernet" Bundle Builder
 # Assembles a completely air-gapped folder containing:
 #   - Kit scripts, UI, catalog, public key, and MANIFEST.sha256 + signature
 #   - Verified llama.cpp runtime binary (macOS, Linux, and/or Windows)
@@ -30,7 +30,7 @@ Platforms (repeatable):
 
 Example:
   ./scripts/build_offline_bundle.sh \
-    --out /Volumes/USB_DRIVE/open-ai-offline \
+    --out /Volumes/USB_DRIVE/blackout-offline \
     --model dolphin3-llama3.2-3b \
     --model qwen3.5-9b-abliterated \
     --platform all

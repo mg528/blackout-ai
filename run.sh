@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Open AI Kit — Zero-Telemetry Local Runner (macOS / Linux)
+# Blackout (blackout-ai) — Zero-Telemetry Local Runner (macOS / Linux)
 # Binds strictly to 127.0.0.1. Never sends telemetry or outbound pings.
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,6 +19,7 @@ MODEL_ARG=""
 OFFLINE=0
 DOWNLOAD_ONLY=0
 LIST_ONLY=0
+OPEN_BROWSER=1
 
 usage() {
   cat <<'EOF'
@@ -32,6 +33,7 @@ Options:
   --threads <n>       CPU thread count (default: auto)
   --offline           Strict air-gapped mode (never attempt any network download)
   --download-only     Download & verify runtime + model, then exit without starting server
+  --no-browser        Do not auto-open the chat UI in the default browser
   --list              List models in catalog.json and local models/*.gguf
   -h, --help          Show this help
 EOF
@@ -52,6 +54,7 @@ while [[ $# -gt 0 ]]; do
     --offline) OFFLINE=1; shift ;;
     --download-only) DOWNLOAD_ONLY=1; shift ;;
     --list) LIST_ONLY=1; shift ;;
+    --no-browser) OPEN_BROWSER=0; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
@@ -336,6 +339,30 @@ if [[ "$DOWNLOAD_ONLY" -eq 1 ]]; then
   exit 0
 fi
 
+# Auto-open the chat UI once llama-server reports healthy (disable with --no-browser).
+# Runs in the background, polls /health for up to ~30s, and silently ignores
+# any failure (headless terminals, missing opener, server not ready in time).
+open_browser_when_ready() {
+  local url="http://127.0.0.1:${PORT}"
+  local i
+  for ((i = 0; i < 60; i++)); do
+    if curl -fsS --max-time 2 "${url}/health" >/dev/null 2>&1 ||
+       python3 -c 'import sys,urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2).read()' "${url}/health" >/dev/null 2>&1; then
+      case "$(uname -s)" in
+        Darwin)
+          command -v open >/dev/null 2>&1 && open "$url" >/dev/null 2>&1 || true ;;
+        *)
+          if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]] && command -v xdg-open >/dev/null 2>&1; then
+            xdg-open "$url" >/dev/null 2>&1 || true
+          fi ;;
+      esac
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 0
+}
+
 # Ensure shared libraries next to llama-server are discoverable on Linux/macOS
 SERVER_DIR="$(dirname "$SERVER_BIN")"
 export LD_LIBRARY_PATH="${SERVER_DIR}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -356,11 +383,16 @@ fi
 
 echo ""
 echo "=================================================="
-echo " Open AI Kit — Local Offline Server"
+echo " Blackout — Free, unrestricted AI that runs with your Wi-Fi off."
 echo " Model: $MODEL_PATH"
 echo " URL:   http://$HOST:$PORT"
 echo " Bind:  $HOST ONLY (zero telemetry / no external calls)"
 echo "=================================================="
 echo ""
+
+if [[ "$OPEN_BROWSER" -eq 1 ]]; then
+  echo " Opening http://$HOST:$PORT in your browser when ready (use --no-browser to disable)..."
+  ( open_browser_when_ready ) >/dev/null 2>&1 &
+fi
 
 exec "${CMD[@]}"

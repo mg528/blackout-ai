@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Open AI Kit — Zero-Telemetry Local Runner for Windows.
+  Blackout (blackout-ai) — Zero-Telemetry Local Runner for Windows.
   Binds strictly to 127.0.0.1. Verifies exact SHA-256 hashes before execution.
 #>
 param(
@@ -13,7 +13,8 @@ param(
   [switch]$Offline,
   [switch]$DownloadOnly,
   [switch]$List,
-  [switch]$UseVulkan
+  [switch]$UseVulkan,
+  [switch]$NoBrowser
 )
 
 $ErrorActionPreference = "Stop"
@@ -160,11 +161,34 @@ if ($Threads -gt 0) {
 
 Write-Host ""
 Write-Host "=================================================="
-Write-Host " Open AI Kit — Local Offline Server"
+Write-Host " Blackout — Free, unrestricted AI that runs with your Wi-Fi off."
 Write-Host " Model: $ModelPath"
 Write-Host " URL:   http://127.0.0.1:$Port"
 Write-Host " Bind:  127.0.0.1 ONLY (zero telemetry)"
 Write-Host "=================================================="
 Write-Host ""
 
+if (-not $NoBrowser) {
+  Write-Host " Opening http://127.0.0.1:$Port in your browser when ready (use -NoBrowser to disable)..."
+  try {
+    # Background job waits for /health (up to ~30s), then opens the default browser.
+    $null = Start-Job -ScriptBlock {
+      param($Port)
+      $url = "http://127.0.0.1:$Port"
+      for ($i = 0; $i -lt 60; $i++) {
+        try {
+          $null = Invoke-WebRequest -Uri "$url/health" -UseBasicParsing -TimeoutSec 2
+          Start-Process $url
+          return
+        } catch {
+          Start-Sleep -Milliseconds 500
+        }
+      }
+    } -ArgumentList $Port
+  } catch {
+    # Headless / restricted environments: just print the URL and keep going.
+  }
+}
+
 & $ServerBin @ArgsList
+
