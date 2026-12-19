@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "kit_version": "1.0.0",
+  "verified_at": "2026-12-19",
+  "llama_cpp": {
+    "repo": "ggml-org/llama.cpp",
+    "tag": "b13525",
+    "assets": {
+      "llama-b13525-bin-macos-arm64.tar.gz": {
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13525/llama-b13525-bin-macos-arm64.tar.gz",
+        "sha256": "350bab8000f30b204214ea9121a5b5c8b380ee8f31f18df555b4807cb5f93f8b"
+      },
+      "llama-b13525-bin-ubuntu-x64.tar.gz": {
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13525/llama-b13525-bin-ubuntu-x64.tar.gz",
+        "sha256": "986a28507e102befd988dea0c351f04ae808a79dad4f491174453bef0e4b647c"
+      },
+      "llama-b13525-bin-ubuntu-arm64.tar.gz": {
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13525/llama-b13525-bin-ubuntu-arm64.tar.gz",
+        "sha256": "f4e4a3d0639ab89f0900d3a1160738810668dc01d5c25df5ceb2cca2a8e8bdf2"
+      },
+      "llama-b13525-bin-win-cpu-x64.zip": {
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13525/llama-b13525-bin-win-cpu-x64.zip",
+        "sha256": "efbf88ad0acd55fb7c34109fd4a0cf3b29c7b68aa9da56e6943f53456c8185a2"
+      },
+      "llama-b13525-bin-win-vulkan-x64.zip": {
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13525/llama-b13525-bin-win-vulkan-x64.zip",
+        "sha256": "9329b384c20ee3f1ca38d7e7fef63ea0da37105cc6bbf2539d62e9001e9b4750"
+      },
+      "llama-b13525-bin-win-cpu-arm64.zip": {
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13525/llama-b13525-bin-win-cpu-arm64.zip",
+        "sha256": "f9f1155d167417eb48e7d6d2622f135e2686166d925cba2acff6cc1792d1600f"
+      }
+    }
+  },
+  "tiers": {
+    "pocket": {
+      "label": "Pocket (3B–4B)",
+      "description": "Phones, older laptops, Raspberry Pi, and 8 GB RAM machines (~2–3 GB download).",
+      "recommended_ram_gb": 8
+    },
+    "laptop": {
+      "label": "Laptop (7B–14B)",
+      "description": "Everyday 16 GB laptops, Apple Silicon Macs, and 8–12 GB consumer GPUs (~5–6 GB download).",
+      "recommended_ram_gb": 16
+    },
+    "workstation": {
+      "label": "Workstation (24B–70B)",
+      "description": "32–64 GB+ unified-memory Macs and 24 GB+ VRAM GPU workstations (~14–37 GB download).",
+      "recommended_ram_gb": 32
+    }
+  },
+  "models": [
+    {
+      "id": "dolphin3-llama3.2-3b",
+      "tier": "pocket",
+      "name": "Dolphin 3.0 Llama 3.2 3B",
+      "params": "3B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 6,
+      "repo": "bartowski/Dolphin3.0-Llama3.2-3B-GGUF",
+      "filename": "Dolphin3.0-Llama3.2-3B-Q4_K_M.gguf",
+      "license": "Llama 3.2 Community License",
+      "type": "Uncensored fine-tune (Dolphin 3.0)",
+      "notes": "Fast general-purpose uncensored 3B model for phones, Raspberry Pi, and older 8GB laptops.",
+      "size_bytes": 2019382400,
+      "size_gb": 2.02,
+      "sha256": "5d6d02eeefa1ab5dbf23f97afdf5c2c95ad3d946dc3b6e9ab72e6c1637d54177",
+      "repo_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF",
+      "download_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF/resolve/main/Dolphin3.0-Llama3.2-3B-Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen3.5-4b-abliterated",
+      "tier": "pocket",
+      "name": "Huihui Qwen 3.5 4B Abliterated",
+      "params": "4B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 6,
+      "repo": "mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF",
+      "filename": "Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Abliterated (refusal-removed)",
+      "notes": "High-capability Apache-2.0 4B model with refusal directions abliterated; strong reasoning in ~2.7 GB.",
+      "size_bytes": 2707514688,
+      "size_gb": 2.71,
+      "sha256": "423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c",
+      "repo_url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF",
+      "download_url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen3.5-4b-official",
+      "tier": "pocket",
+      "name": "Qwen 3.5 4B (Official)",
+      "params": "4B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 6,
+      "repo": "unsloth/Qwen3.5-4B-GGUF",
+      "filename": "Qwen3.5-4B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Official Qwen open-weight release (stock, unmodified)",
+      "notes": "Latest official small Qwen release (Qwen3.5 lineup; Qwen4 shipped only the 35B-A3B open model). Unsloth GGUF conversion of Qwen/Qwen3.5-4B.",
+      "size_bytes": 2740937888,
+      "size_gb": 2.74,
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "repo_url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF",
+      "download_url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+    },
+    {
+      "id": "dolphin3-llama3.1-8b",
+      "tier": "laptop",
+      "name": "Dolphin 3.0 Llama 3.1 8B",
+      "params": "8B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 12,
+      "repo": "dphn/Dolphin3.0-Llama3.1-8B-GGUF",
+      "filename": "Dolphin3.0-Llama3.1-8B-Q4_K_M.gguf",
+      "license": "Llama 3.1 Community License",
+      "type": "Uncensored fine-tune (Dolphin 3.0)",
+      "notes": "Official Dolphin 3.0 8B GGUF. Strong daily driver for 16GB laptops and 8GB GPUs.",
+      "size_bytes": 4920745856,
+      "size_gb": 4.92,
+      "sha256": "4c001f29d4edbd9327a6df8e16e2b7907a64e0e31b0a7abe9c779a96773f304e",
+      "repo_url": "https://huggingface.co/dphn/Dolphin3.0-Llama3.1-8B-GGUF",
+      "download_url": "https://huggingface.co/dphn/Dolphin3.0-Llama3.1-8B-GGUF/resolve/main/Dolphin3.0-Llama3.1-8B-Q4_K_M.gguf"
+    },
+    {
+      "id": "hermes3-llama3.1-8b",
+      "tier": "laptop",
+      "name": "Nous Hermes 3 Llama 3.1 8B",
+      "params": "8B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 12,
+      "repo": "NousResearch/Hermes-3-Llama-3.1-8B-GGUF",
+      "filename": "Hermes-3-Llama-3.1-8B.Q4_K_M.gguf",
+      "license": "Llama 3.1 Community License",
+      "type": "Steerable / neutral open fine-tune (Nous Research)",
+      "notes": "Official Nous Research GGUF with strong instruction following, tool use, and minimal refusals.",
+      "size_bytes": 4920733824,
+      "size_gb": 4.92,
+      "sha256": "d4403ce5a6e930f4c2509456388c20d633a15ff08dd52ef3b142ff1810ec3553",
+      "repo_url": "https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B-GGUF",
+      "download_url": "https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B-GGUF/resolve/main/Hermes-3-Llama-3.1-8B.Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen3.5-9b-abliterated",
+      "tier": "laptop",
+      "name": "Huihui Qwen 3.5 9B Abliterated",
+      "params": "9B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 12,
+      "repo": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+      "filename": "Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Abliterated (refusal-removed)",
+      "notes": "Top-downloaded 9B abliterated Qwen 3.5 build; great coding, writing, and analysis on 16GB machines.",
+      "size_bytes": 5627045248,
+      "size_gb": 5.63,
+      "sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+      "repo_url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+      "download_url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen3.5-9b-official",
+      "tier": "laptop",
+      "name": "Qwen 3.5 9B (Official)",
+      "params": "9B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 12,
+      "repo": "unsloth/Qwen3.5-9B-GGUF",
+      "filename": "Qwen3.5-9B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Official Qwen open-weight release (stock, unmodified)",
+      "notes": "Latest official ~9B Qwen release (Qwen3.5 lineup). Unsloth GGUF conversion of Qwen/Qwen3.5-9B.",
+      "size_bytes": 5680522464,
+      "size_gb": 5.68,
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+      "repo_url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+      "download_url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf"
+    },
+    {
+      "id": "dolphin-mistral-24b-venice",
+      "tier": "workstation",
+      "name": "Dolphin Mistral 24B Venice Edition",
+      "params": "24B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 24,
+      "repo": "bartowski/cognitivecomputations_Dolphin-Mistral-24B-Venice-Edition-GGUF",
+      "filename": "cognitivecomputations_Dolphin-Mistral-24B-Venice-Edition-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Uncensored fine-tune (Venice Edition)",
+      "notes": "Widely trusted uncensored 24B Mistral Small 3 fine-tune; fits comfortably on 24GB GPUs or 32GB Macs.",
+      "size_bytes": 14333909376,
+      "size_gb": 14.33,
+      "sha256": "2740d59cb0de4136b960f608778e657f30294922bf59f145eadbdf7850127392",
+      "repo_url": "https://huggingface.co/bartowski/cognitivecomputations_Dolphin-Mistral-24B-Venice-Edition-GGUF",
+      "download_url": "https://huggingface.co/bartowski/cognitivecomputations_Dolphin-Mistral-24B-Venice-Edition-GGUF/resolve/main/cognitivecomputations_Dolphin-Mistral-24B-Venice-Edition-Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen3.8-27b-abliterated",
+      "tier": "workstation",
+      "name": "Huihui Qwen 3.8 27B Abliterated",
+      "params": "27B",
+      "quant": "UD-DW-Q4_K_M",
+      "min_ram_gb": 24,
+      "repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+      "filename": "Huihui-Qwen3.8-27B-abliterated-UD-DW-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Abliterated (refusal-removed)",
+      "notes": "Flagship abliterated 27B Qwen 3.8 dynamic quant; near-frontier reasoning on 32GB+ unified memory or 24GB+ VRAM.",
+      "size_bytes": 16551316384,
+      "size_gb": 16.55,
+      "sha256": "0c7cfe3060493485bb9a6a51195897b0c1d347a49929206adb9a52170183ea03",
+      "repo_url": "https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+      "download_url": "https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF/resolve/main/Huihui-Qwen3.8-27B-abliterated-UD-DW-Q4_K_M.gguf"
+    },
+    {
+      "id": "hermes4.3-36b",
+      "tier": "workstation",
+      "name": "Nous Hermes 4.3 36B",
+      "params": "36B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 32,
+      "repo": "NousResearch/Hermes-4.3-36B-GGUF",
+      "filename": "hermes-4_3_36b-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Steerable / neutral open fine-tune (Nous Research)",
+      "notes": "Official Nous Research 36B heavyweight for 32GB–64GB Macs and multi-GPU workstations.",
+      "size_bytes": 21762145216,
+      "size_gb": 21.76,
+      "sha256": "17823599694fa3503ef54bf748d5078c6ce881f4d01616cafa255dc05d215a08",
+      "repo_url": "https://huggingface.co/NousResearch/Hermes-4.3-36B-GGUF",
+      "download_url": "https://huggingface.co/NousResearch/Hermes-4.3-36B-GGUF/resolve/main/hermes-4_3_36b-Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen3.8-27b-official",
+      "tier": "workstation",
+      "name": "Qwen 3.8 27B (Official)",
+      "params": "27B",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 24,
+      "repo": "bartowski/Qwen3.8-27B-GGUF",
+      "filename": "Qwen3.8-27B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Official Qwen open-weight release (stock, unmodified)",
+      "notes": "Latest official dense 27B Qwen release before Qwen4. Bartowski imatrix GGUF conversion of Qwen/Qwen3.8-27B.",
+      "size_bytes": 17442399968,
+      "size_gb": 17.44,
+      "sha256": "880a52af8317974f7b4b064a6bc29ff49e188b91aa218e08eea3078b6b1cc673",
+      "repo_url": "https://huggingface.co/bartowski/Qwen3.8-27B-GGUF",
+      "download_url": "https://huggingface.co/bartowski/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen4-35b-a3b-official",
+      "tier": "workstation",
+      "name": "Qwen4 35B-A3B (Official, latest Qwen release)",
+      "params": "35B-A3B (MoE)",
+      "quant": "Q4_K_M",
+      "min_ram_gb": 48,
+      "repo": "bartowski/Qwen4-35B-A3B-GGUF",
+      "filename": "Qwen4-35B-A3B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "type": "Official Qwen open-weight release (stock, unmodified)",
+      "notes": "Newest official Qwen open-weight release (Dec 3, 2026): 35B mixture-of-experts with 3B active plus n-gram embeddings. Single-file Bartowski imatrix GGUF of Qwen/Qwen4-35B-A3B. Needs ~48 GB RAM / unified memory or a large-VRAM GPU plus system RAM.",
+      "size_bytes": 37308182816,
+      "size_gb": 37.31,
+      "sha256": "e460b427a02773d2efb8f7c267460763333991ef46fb7e6db632894f7a2da3e7",
+      "repo_url": "https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF",
+      "download_url": "https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf"
+    }
+  ]
+}

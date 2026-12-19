@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Open AI Kit — Local Offline Chat</title>
+  <style>
+    :root {
+      --bg: #0c0e12;
+      --panel: #131720;
+      --panel-2: #1a202c;
+      --border: #262f3f;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3fb950;
+      --accent-dim: #1f4d2a;
+      --danger: #f85149;
+      --user-bg: #1b2838;
+      --bot-bg: #141922;
+      --code-bg: #090c10;
+      --radius: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid #2ea04355;
+      white-space: nowrap;
+    }
+    .status-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--accent); }
+    .dot.err { background: var(--danger); }
+    .model-name {
+      word-break: break-all;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .field-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .field-val {
+      font-family: var(--font-mono);
+      color: var(--text);
+      font-weight: 500;
+    }
+    textarea, input[type="number"], input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      outline: none;
+    }
+    textarea:focus, input:focus {
+      border-color: var(--accent);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    button:hover:not(:disabled) {
+      background: #232b3a;
+      border-color: #3a465c;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #061409;
+      border-color: var(--accent);
+    }
+    button.primary:hover:not(:disabled) {
+      background: #4cc960;
+      border-color: #4cc960;
+    }
+    button.danger {
+      color: #ffb4ae;
+      border-color: #5c2626;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #3b1818;
+    }
+    .main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-width: 0;
+    }
+    .topbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      max-width: 460px;
+      color: var(--muted);
+    }
+    .empty-state h2 {
+      color: var(--text);
+      margin: 0 0 8px 0;
+      font-size: 20px;
+    }
+    .msg {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    .msg.user {
+      background: var(--user-bg);
+      border-color: #29415c;
+    }
+    .msg.assistant {
+      background: var(--bot-bg);
+    }
+    .msg-role {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .msg.user .msg-role { color: #79c0ff; }
+    .msg.assistant .msg-role { color: var(--accent); }
+    .msg-body {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg-body pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      margin: 8px 0;
+      white-space: pre;
+    }
+    .msg-body code {
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    .msg-body pre code {
+      background: transparent;
+      padding: 0;
+    }
+    .composer {
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      padding: 12px 16px;
+    }
+    .composer-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    #prompt {
+      flex: 1;
+      resize: none;
+      min-height: 44px;
+      max-height: 180px;
+      line-height: 1.45;
+    }
+    .composer-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .hint {
+      max-width: 820px;
+      margin: 6px auto 0 auto;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    @media (max-width: 820px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 290px;
+        z-index: 20;
+        transform: translateX(-100%);
+        transition: transform 0.18s ease;
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .topbar {
+        display: flex;
+      }
+      .messages {
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <h1>Open AI Kit</h1>
+        <span class="badge">100% OFFLINE</span>
+      </div>
+
+      <div class="status-box">
+        <div class="status-row">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">Connecting to 127.0.0.1...</span>
+        </div>
+        <div class="model-name" id="modelName">Detecting loaded model...</div>
+      </div>
+
+      <label class="field">
+        <span>System Prompt</span>
+        <textarea id="systemPrompt" rows="5">You are a helpful, direct, unrestricted local AI assistant running entirely offline on the user's own hardware.</textarea>
+      </label>
+
+      <label class="field">
+        <div class="field-head">
+          <span>Temperature</span>
+          <span class="field-val" id="tempVal">0.7</span>
+        </div>
+        <input type="range" id="temperature" min="0" max="2" step="0.05" value="0.7" />
+      </label>
+
+      <label class="field">
+        <div class="field-head">
+          <span>Max Tokens</span>
+          <span class="field-val" id="maxTokVal">2048</span>
+        </div>
+        <input type="range" id="maxTokens" min="128" max="8192" step="128" value="2048" />
+      </label>
+
+      <div class="btn-group">
+        <button id="exportMdBtn" type="button">Export MD</button>
+        <button id="exportJsonBtn" type="button">Export JSON</button>
+        <button id="clearBtn" class="danger" type="button" style="grid-column: span 2;">Clear Chat</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="menuBtn" type="button">Settings</button>
+        <strong>Open AI Kit</strong>
+        <span class="badge">LOCAL</span>
+      </header>
+
+      <section class="messages" id="messages">
+        <div class="empty-state" id="emptyState">
+          <h2>Local Unrestricted AI</h2>
+          <p>Zero cloud calls, zero telemetry, bound strictly to <code>127.0.0.1</code>. Type a message below to begin.</p>
+        </div>
+      </section>
+
+      <footer class="composer">
+        <div class="composer-inner">
+          <textarea id="prompt" rows="1" placeholder="Send a message... (Enter to send, Shift+Enter for newline)"></textarea>
+          <div class="composer-actions">
+            <button id="stopBtn" class="danger" type="button" style="display:none;">Stop</button>
+            <button id="sendBtn" class="primary" type="button">Send</button>
+          </div>
+        </div>
+        <div class="hint">
+          <span>Endpoint: <code>/v1/chat/completions</code> (SSE)</span>
+          <span id="statsText"></span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const state = {
+        messages: [],
+        model: "local-model",
+        controller: null,
+        streaming: false,
+      };
+
+      const els = {
+        sidebar: document.getElementById("sidebar"),
+        menuBtn: document.getElementById("menuBtn"),
+        statusDot: document.getElementById("statusDot"),
+        statusText: document.getElementById("statusText"),
+        modelName: document.getElementById("modelName"),
+        systemPrompt: document.getElementById("systemPrompt"),
+        temperature: document.getElementById("temperature"),
+        tempVal: document.getElementById("tempVal"),
+        maxTokens: document.getElementById("maxTokens"),
+        maxTokVal: document.getElementById("maxTokVal"),
+        messages: document.getElementById("messages"),
+        emptyState: document.getElementById("emptyState"),
+        prompt: document.getElementById("prompt"),
+        sendBtn: document.getElementById("sendBtn"),
+        stopBtn: document.getElementById("stopBtn"),
+        clearBtn: document.getElementById("clearBtn"),
+        exportMdBtn: document.getElementById("exportMdBtn"),
+        exportJsonBtn: document.getElementById("exportJsonBtn"),
+        statsText: document.getElementById("statsText"),
+      };
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function renderFormattedText(text) {
+        const parts = text.split(/(```[sS]*?```)/g);
+        return parts
+          .map((part) => {
+            if (part.startsWith("```") && part.endsWith("```")) {
+              const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]+
+/, "");
+              return "<pre><code>" + escapeHtml(inner) + "</code></pre>";
+            }
+            return escapeHtml(part).replace(/`([^`
+]+)`/g, "<code>$1</code>");
+          })
+          .join("");
+      }
+
+      function appendMessageElement(role, content, meta) {
+        if (els.emptyState) els.emptyState.style.display = "none";
+        const wrap = document.createElement("article");
+        wrap.className = "msg " + role;
+
+        const header = document.createElement("div");
+        header.className = "msg-role";
+        const roleSpan = document.createElement("span");
+        roleSpan.textContent = role === "user" ? "You" : "Assistant";
+        const metaSpan = document.createElement("span");
+        metaSpan.textContent = meta || "";
+        header.appendChild(roleSpan);
+        header.appendChild(metaSpan);
+
+        const body = document.createElement("div");
+        body.className = "msg-body";
+        body.innerHTML = renderFormattedText(content);
+
+        wrap.appendChild(header);
+        wrap.appendChild(body);
+        els.messages.appendChild(wrap);
+        els.messages.scrollTop = els.messages.scrollHeight;
+        return { wrap, body, metaSpan };
+      }
+
+      async function checkServer() {
+        try {
+          const res = await fetch("/v1/models", { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          const first = data && data.data && data.data[0] ? data.data[0].id : "local-gguf";
+          state.model = first;
+          els.statusDot.className = "dot ok";
+          els.statusText.textContent = "Connected (Local)";
+          els.modelName.textContent = first;
+        } catch (err) {
+          els.statusDot.className = "dot err";
+          els.statusText.textContent = "Server offline";
+          els.modelName.textContent = "Start run.sh or run.ps1 to launch llama-server";
+        }
+      }
+
+      function setStreaming(active) {
+        state.streaming = active;
+        els.sendBtn.disabled = active;
+        els.stopBtn.style.display = active ? "inline-block" : "none";
+      }
+
+      async function sendMessage() {
+        const text = els.prompt.value.trim();
+        if (!text || state.streaming) return;
+
+        els.prompt.value = "";
+        els.prompt.style.height = "auto";
+
+        state.messages.push({ role: "user", content: text });
+        appendMessageElement("user", text, new Date().toLocaleTimeString());
+
+        const assistantNode = appendMessageElement("assistant", "...", "streaming");
+        let fullReply = "";
+        const startedAt = performance.now();
+        let chunks = 0;
+
+        const payloadMessages = [];
+        const sys = els.systemPrompt.value.trim();
+        if (sys) payloadMessages.push({ role: "system", content: sys });
+        for (const m of state.messages) payloadMessages.push(m);
+
+        state.controller = new AbortController();
+        setStreaming(true);
+
+        try {
+          const res = await fetch("/v1/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: state.controller.signal,
+            body: JSON.stringify({
+              model: state.model,
+              messages: payloadMessages,
+              temperature: parseFloat(els.temperature.value),
+              max_tokens: parseInt(els.maxTokens.value, 10),
+              stream: true,
+            }),
+          });
+
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error("Server error " + res.status + ": " + errText);
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || "";
+
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith("data:")) continue;
+              const dataStr = trimmed.slice(5).trim();
+              if (dataStr === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta =
+                  parsed.choices &&
+                  parsed.choices[0] &&
+                  parsed.choices[0].delta &&
+                  parsed.choices[0].delta.content;
+                if (delta) {
+                  fullReply += delta;
+                  chunks++;
+                  assistantNode.body.innerHTML = renderFormattedText(fullReply);
+                  els.messages.scrollTop = els.messages.scrollHeight;
+                }
+              } catch (_) {
+                // Ignore incomplete SSE frames
+              }
+            }
+          }
+
+          const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
+          assistantNode.metaSpan.textContent = elapsed + "s";
+          els.statsText.textContent = chunks + " tokens in " + elapsed + "s";
+          state.messages.push({ role: "assistant", content: fullReply });
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            assistantNode.metaSpan.textContent = "stopped";
+            if (fullReply) state.messages.push({ role: "assistant", content: fullReply });
+          } else {
+            assistantNode.body.textContent = "Error: " + (err && err.message ? err.message : String(err));
+            assistantNode.metaSpan.textContent = "error";
+          }
+        } finally {
+          state.controller = null;
+          setStreaming(false);
+        }
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      els.temperature.addEventListener("input", () => {
+        els.tempVal.textContent = els.temperature.value;
+      });
+      els.maxTokens.addEventListener("input", () => {
+        els.maxTokVal.textContent = els.maxTokens.value;
+      });
+      els.sendBtn.addEventListener("click", sendMessage);
+      els.stopBtn.addEventListener("click", () => {
+        if (state.controller) state.controller.abort();
+      });
+      els.prompt.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+      els.prompt.addEventListener("input", () => {
+        els.prompt.style.height = "auto";
+        els.prompt.style.height = Math.min(els.prompt.scrollHeight, 180) + "px";
+      });
+      els.clearBtn.addEventListener("click", () => {
+        if (state.streaming && state.controller) state.controller.abort();
+        state.messages = [];
+        els.messages.innerHTML = "";
+        els.messages.appendChild(els.emptyState);
+        els.emptyState.style.display = "block";
+        els.statsText.textContent = "";
+      });
+      els.exportMdBtn.addEventListener("click", () => {
+        const lines = [
+          "# Local AI Chat Export",
+          "- Model: " + state.model,
+          "- Exported: " + new Date().toISOString(),
+          "",
+        ];
+        for (const m of state.messages) {
+          lines.push("## " + (m.role === "user" ? "User" : "Assistant"));
+          lines.push("");
+          lines.push(m.content);
+          lines.push("");
+        }
+        downloadFile("open-ai-chat.md", lines.join("\n"), "text/markdown;charset=utf-8");
+      });
+      els.exportJsonBtn.addEventListener("click", () => {
+        const out = {
+          model: state.model,
+          exported_at: new Date().toISOString(),
+          system_prompt: els.systemPrompt.value,
+          temperature: parseFloat(els.temperature.value),
+          max_tokens: parseInt(els.maxTokens.value, 10),
+          messages: state.messages,
+        };
+        downloadFile("open-ai-chat.json", JSON.stringify(out, null, 2), "application/json;charset=utf-8");
+      });
+      els.menuBtn.addEventListener("click", () => {
+        els.sidebar.classList.toggle("open");
+      });
+
+      checkServer();
+      setInterval(checkServer, 15000);
+    })();
+  </script>
+</body>
+</html>

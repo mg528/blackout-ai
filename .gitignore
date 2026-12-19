@@ -1,0 +1,15 @@
+# Model weights and runtime binaries (downloaded on first run)
+models/*.gguf
+models/*.part
+bin/*
+
+# Private signing keys (never commit)
+*.key
+
+# OS / Python noise
+.DS_Store
+__pycache__/
+*.pyc
+
+# Offline USB bundles
+offline-bundle*/
