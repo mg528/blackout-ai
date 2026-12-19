@@ -116,7 +116,8 @@ function Resolve-AndVerifyModel([string]$Target) {
   Write-Host "Verifying model SHA-256 for $($entry.filename)..."
   $actual = (Get-FileHash -Algorithm SHA256 -Path $modelPath).Hash.ToLowerInvariant()
   if ($actual -ne $entry.sha256.ToLowerInvariant()) {
-    throw "FATAL: Model SHA-256 mismatch! Expected $($entry.sha256), got $actual"
+    Move-Item -Force $modelPath "$modelPath.bad"
+    throw "FATAL: Model SHA-256 mismatch! Expected $($entry.sha256), got $actual. The corrupt file was moved to $modelPath.bad. Re-run to download it again."
   }
   Write-Host "Model SHA-256 verified OK."
   return $modelPath

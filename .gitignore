@@ -1,6 +1,7 @@
 # Model weights and runtime binaries (downloaded on first run)
 models/*.gguf
 models/*.part
+models/*.bad
 bin/*
 
 # Private signing keys (never commit)
