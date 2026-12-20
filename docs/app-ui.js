@@ -1,5 +1,5 @@
 /* Blackout Standalone Mobile App — Chat, Agents, Memory, Offline Maps & On-Device Wllama AI */
-const SW_CACHE_VERSION = "blackout-site-v2";
+const SW_CACHE_VERSION = "blackout-site-v3";
 const AGENTS_KEY = "blackout.agents.v1";
 const HIST_PREFIX = "blackout.history.v1.";
 const MEM_KEY = "blackout.memory.v1";
@@ -273,15 +273,20 @@ async function refreshReadiness() {
   const pill = $("airplanePill");
   const pillText = $("airplanePillText");
   const offlineNow = !navigator.onLine;
+  const aiOk = state.cachedModelUrls.size > 0 || !!state.loadedModelId;
+  const allReady = appOk && aiOk;
   pill.classList.remove("ready", "offline");
-  if (offlineNow && appOk) {
+  if (allReady && offlineNow) {
     pill.classList.add("offline");
     pillText.textContent = "Airplane Mode ✓";
-  } else if (appOk) {
+  } else if (allReady) {
     pill.classList.add("ready");
-    pillText.textContent = "Airplane Ready ✓";
+    pillText.textContent = "Ready for Airplane Mode ✓";
+  } else if (state.loadingModelId) {
+    const pr = state.downloadProgress[state.loadingModelId];
+    pillText.textContent = "Preparing AI… " + (pr ? pr.pct : 0) + "%";
   } else {
-    pillText.textContent = offlineNow ? "Offline" : "Caching…";
+    pillText.textContent = offlineNow ? "Setup incomplete" : (appOk ? "Preparing AI…" : "Caching…");
   }
 
   const appBadge = $("readyAppBadge");
@@ -296,54 +301,77 @@ async function refreshReadiness() {
     engBadge.textContent = engineOk ? "Cached ✓" : "Caching…";
   }
   if (modBadge) {
-    const count = state.cachedModelUrls.size;
-    if (state.loadedModelId) {
-      const m = OFFLINE_MODELS.find((x) => x.id === state.loadedModelId);
+    if (aiOk) {
       modBadge.className = "badge ok";
-      modBadge.textContent = (m ? m.name : "Model") + " Active ✓";
-    } else if (count > 0) {
-      modBadge.className = "badge ok";
-      modBadge.textContent = count + " Cached for Airplane Mode ✓";
+      modBadge.textContent = "Built-in Offline AI: Ready ✓";
+    } else if (state.loadingModelId) {
+      const pr = state.downloadProgress[state.loadingModelId];
+      modBadge.className = "badge info";
+      modBadge.textContent = "Preparing… " + (pr ? pr.pct : 0) + "%";
     } else {
       modBadge.className = "badge warn";
-      modBadge.textContent = "Not downloaded yet";
+      modBadge.textContent = offlineNow ? "Connect once to finish setup" : "Preparing…";
     }
   }
   updateAiBanner();
 }
 
+function refreshReadinessLight() {
+  const pillText = $("airplanePillText");
+  if (state.loadingModelId && !(state.cachedModelUrls.size > 0)) {
+    const pr = state.downloadProgress[state.loadingModelId];
+    pillText.textContent = "Preparing AI… " + (pr ? pr.pct : 0) + "%";
+  }
+}
+
 function updateAiBanner() {
-  const banner = $("aiBanner");
-  const title = $("aiBannerTitle");
-  const sub = $("aiBannerSub");
-  const btn = $("aiBannerBtn");
-  if (state.loadedModelId) {
-    const m = OFFLINE_MODELS.find((x) => x.id === state.loadedModelId);
-    banner.classList.add("hidden");
-    if (m) title.textContent = m.name + " Ready";
-    return;
-  }
-  if (state.settings.useDesktop && state.settings.desktopUrl) {
-    banner.classList.add("hidden");
-    return;
-  }
-  banner.classList.remove("hidden");
-  const cachedFirst = OFFLINE_MODELS.find((m) => state.cachedModelUrls.has(m.url));
-  if (state.loadingModelId) {
-    const p = state.downloadProgress[state.loadingModelId];
-    const m = OFFLINE_MODELS.find((x) => x.id === state.loadingModelId);
-    title.textContent = "Loading " + (m ? m.name : "AI") + "…";
-    sub.textContent = p ? p.text : "Initializing WebAssembly runtime…";
-    btn.textContent = "Settings";
-  } else if (cachedFirst) {
-    title.textContent = cachedFirst.name + " Cached ✓";
-    sub.textContent = "Ready for Airplane Mode — tap to load into memory";
-    btn.textContent = "Load Offline AI";
+  const bar = $("setupBar");
+  if (!bar) return;
+  const txt = $("setupText");
+  const fill = $("setupFill");
+  const aiOk = state.cachedModelUrls.size > 0 || !!state.loadedModelId;
+  const offlineNow = !navigator.onLine;
+  if (aiOk && state.appCached) {
+    bar.dataset.state = "ready";
+    txt.textContent = "Ready for Airplane Mode ✓";
+    fill.style.width = "100%";
+  } else if (aiOk) {
+    bar.dataset.state = "preparing";
+    txt.textContent = "Preparing offline AI… · keep open a few seconds";
+    fill.style.width = "100%";
+  } else if (state.loadingModelId) {
+    const pr = state.downloadProgress[state.loadingModelId];
+    const pct = pr ? pr.pct : 0;
+    bar.dataset.state = "preparing";
+    txt.textContent = "Preparing offline AI… " + pct + "% · keep open a few seconds";
+    fill.style.width = pct + "%";
+  } else if (offlineNow) {
+    bar.dataset.state = "need";
+    txt.textContent = "Connect once to finish setting up offline AI (Maps & Nav already work offline).";
+    fill.style.width = "0%";
+  } else if (state.autoSetupError) {
+    bar.dataset.state = "need";
+    txt.textContent = "Offline AI setup paused — will retry automatically. Maps & Nav work offline.";
+    fill.style.width = "0%";
   } else {
-    title.textContent = "On-Device Offline AI";
-    sub.textContent = "Download SmolLM2 (258 MB) once to chat in Airplane Mode";
-    btn.textContent = "Download AI";
+    bar.dataset.state = "preparing";
+    txt.textContent = "Preparing offline AI… · keep open a few seconds";
+    fill.style.width = "2%";
   }
+}
+
+/* ---------- Zero-click automatic offline AI setup ---------- */
+const DEFAULT_MODEL_ID = "smollm2-360m";
+async function autoSetupOfflineAI() {
+  if (state.cachedModelUrls.size > 0 || state.loadedModelId || state.loadingModelId) { refreshReadiness(); return; }
+  if (!navigator.onLine) { refreshReadiness(); return; }
+  state.autoSetupError = false;
+  state.autoSetupRunning = true;
+  refreshReadiness();
+  await loadOrDownloadModel(DEFAULT_MODEL_ID, { silent: true });
+  state.autoSetupRunning = false;
+  if (!(state.cachedModelUrls.size > 0)) state.autoSetupError = true;
+  refreshReadiness();
 }
 
 /* ---------- Vendored Wllama Engine (Single-Thread + Safari Compat, Zero SharedArrayBuffer) ---------- */
@@ -374,14 +402,19 @@ async function refreshCachedModels() {
   }
   renderModelCards();
   refreshReadiness();
+  if (!state.autoSetupChecked) {
+    state.autoSetupChecked = true;
+    autoSetupOfflineAI();
+  }
 }
 
-async function loadOrDownloadModel(modelId) {
+async function loadOrDownloadModel(modelId, opts) {
+  opts = opts || {};
   const model = OFFLINE_MODELS.find((m) => m.id === modelId);
   if (!model || state.loadingModelId) return;
   const isCached = state.cachedModelUrls.has(model.url);
   if (!isCached && !navigator.onLine) {
-    toast("Connect to Wi-Fi once to download " + model.name + " for Airplane Mode.");
+    if (!opts.silent) toast("Connect once while online to finish setting up offline AI.");
     return;
   }
   state.loadingModelId = modelId;
@@ -401,7 +434,7 @@ async function loadOrDownloadModel(modelId) {
       n_threads: 1,
       progressCallback: ({ loaded, total }) => {
         if (total > 0) {
-          const pct = Math.min(100, Math.round((loaded / total) * 100));
+          const pct = Math.max((state.downloadProgress[modelId] || {}).pct || 0, Math.min(100, Math.round((loaded / total) * 100)));
           const lMB = (loaded / 1048576).toFixed(0);
           const tMB = (total / 1048576).toFixed(0);
           state.downloadProgress[modelId] = { pct, text: lMB + " / " + tMB + " MB (" + pct + "%)" };
@@ -410,6 +443,7 @@ async function loadOrDownloadModel(modelId) {
           if (fill) fill.style.width = pct + "%";
           if (lbl) lbl.textContent = state.downloadProgress[modelId].text;
           updateAiBanner();
+          refreshReadinessLight();
         }
       }
     });
@@ -417,10 +451,10 @@ async function loadOrDownloadModel(modelId) {
     state.cachedModelUrls.add(model.url);
     state.settings.lastModelId = modelId;
     saveSettings();
-    toast(model.name + " ready for Airplane Mode ✓");
+    if (!opts.silent) toast(model.name + " ready for Airplane Mode ✓");
   } catch (err) {
-    console.error("Model load failed:", err);
-    toast("Could not load model: " + (err && err.message ? err.message : "check connection"));
+    if (!opts.silent) console.error("Model load failed:", err);
+    if (!opts.silent) toast("Could not load model: " + (err && err.message ? err.message : "check connection"));
   } finally {
     state.loadingModelId = null;
     delete state.downloadProgress[modelId];
@@ -457,29 +491,53 @@ function renderModelCards() {
   const wrap = $("modelCards");
   if (!wrap) return;
   wrap.innerHTML = "";
-  OFFLINE_MODELS.forEach((m) => {
+  OFFLINE_MODELS.forEach((m, idx) => {
+    const isDefault = idx === 0;
     const isCached = state.cachedModelUrls.has(m.url);
     const isLoaded = state.loadedModelId === m.id;
     const isLoading = state.loadingModelId === m.id;
     const prog = state.downloadProgress[m.id];
 
+    if (!isDefault && idx === 1) {
+      const hd = document.createElement("div");
+      hd.className = "upgrade-head";
+      hd.textContent = "Optional: Upgrade AI Brain";
+      wrap.appendChild(hd);
+    }
+
     const card = document.createElement("div");
     card.className = "model-card" + (isLoaded ? " active-model" : "");
-    const badgeHtml = isLoaded
-      ? '<span class="badge ok">Active · Offline ✓</span>'
-      : isCached
-      ? '<span class="badge ok">Cached for Airplane Mode ✓</span>'
-      : '<span class="badge info">' + m.sizeMB + ' MB</span>';
+    let badgeHtml;
+    if (isDefault) {
+      badgeHtml = isCached || isLoaded
+        ? '<span class="badge ok">Built-in Offline AI: Ready ✓</span>'
+        : isLoading
+        ? '<span class="badge info">Preparing… ' + (prog ? prog.pct : 0) + '%</span>'
+        : '<span class="badge info">Sets up automatically</span>';
+    } else {
+      badgeHtml = isLoaded
+        ? '<span class="badge ok">Active · Offline ✓</span>'
+        : isCached
+        ? '<span class="badge ok">Cached for Airplane Mode ✓</span>'
+        : '<span class="badge info">' + m.sizeMB + ' MB</span>';
+    }
+
+    let btns = "";
+    if (isDefault) {
+      if (isCached && !isLoaded && !isLoading) btns = '<button type="button" class="secondary" data-action="load">Use Built-in AI</button>';
+      else if (isLoaded) btns = '<button type="button" class="secondary" data-action="chat">Chat Now</button>';
+      else if (!isLoading && navigator.onLine) btns = '<button type="button" class="secondary" data-action="load">Retry Setup</button>';
+    } else {
+      btns = isLoaded
+        ? '<button type="button" class="secondary" data-action="chat">Chat Now</button>'
+        : '<button type="button" class="primary" data-action="load" ' + (state.loadingModelId ? "disabled" : "") + '>' + (isLoading ? "Downloading…" : (isCached ? "Use This Brain" : "Upgrade (" + m.sizeMB + " MB)")) + '</button>';
+      if (isCached && !isLoading) btns += '<button type="button" class="danger" data-action="del" style="flex:0 0 auto">Delete</button>';
+    }
 
     card.innerHTML =
-      '<div class="model-top"><div><strong>' + esc(m.name) + '</strong><small>' + esc(m.quant) + ' · ' + m.sizeMB + ' MB · ' + esc(m.desc) + '</small></div>' + badgeHtml + '</div>' +
+      '<div class="model-top"><div><strong>' + (isDefault ? 'Built-in Offline AI · ' : '') + esc(m.name) + '</strong><small>' + esc(m.quant) + ' · ' + m.sizeMB + ' MB · ' + esc(m.desc) + '</small></div>' + badgeHtml + '</div>' +
       (isLoading ? '<div class="prog-bar"><div class="prog-fill" id="prog-' + m.id + '" style="width:' + (prog ? prog.pct : 5) + '%"></div></div><div class="note" id="progText-' + m.id + '">' + esc(prog ? prog.text : "Working…") + '</div>' : '') +
-      '<div class="model-btns">' +
-        (isLoaded
-          ? '<button type="button" class="secondary" data-action="chat">Chat Now</button>'
-          : '<button type="button" class="primary" data-action="load" ' + (state.loadingModelId ? "disabled" : "") + '>' + (isLoading ? "Downloading…" : (isCached ? "Load Offline" : "Download for Airplane Mode (" + m.sizeMB + " MB)")) + '</button>') +
-        (isCached && !isLoading ? '<button type="button" class="danger" data-action="del" style="flex:0 0 auto">Delete</button>' : '') +
-      '</div>';
+      (btns ? '<div class="model-btns">' + btns + '</div>' : '');
 
     card.querySelectorAll("button[data-action]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -560,8 +618,9 @@ async function sendMessage() {
       await loadOrDownloadModel(cachedFirst.id);
       if (!state.loadedModelId) return;
     } else {
-      toast("Download an offline AI model in Settings (or connect Desktop Wi-Fi) to chat.");
-      setView("settings");
+      if (state.loadingModelId) toast("Preparing offline AI… " + ((state.downloadProgress[state.loadingModelId] || {}).pct || 0) + "% · keep open a few seconds");
+      else if (!navigator.onLine) toast("Connect once to finish setting up offline AI (Maps & Nav already work offline).");
+      else { toast("Preparing offline AI…"); autoSetupOfflineAI(); }
       return;
     }
   }
@@ -817,16 +876,6 @@ function init() {
     toast("Started new chat");
   });
 
-  // AI banner CTA
-  $("aiBannerBtn").addEventListener("click", () => {
-    const cachedFirst = OFFLINE_MODELS.find((m) => state.cachedModelUrls.has(m.url));
-    if (cachedFirst && !state.loadingModelId) {
-      loadOrDownloadModel(cachedFirst.id);
-    } else {
-      setView("settings");
-    }
-  });
-
   // Chat composer
   $("sendBtn").addEventListener("click", sendMessage);
   $("msgInput").addEventListener("keydown", (e) => {
@@ -922,7 +971,7 @@ function init() {
   });
 
   // Network status listeners
-  window.addEventListener("online", refreshReadiness);
+  window.addEventListener("online", () => { refreshReadiness(); if (state.autoSetupChecked) autoSetupOfflineAI(); });
   window.addEventListener("offline", refreshReadiness);
 
   // Init Maps & UI
