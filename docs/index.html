@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blackout — AI Nobody Can Turn Off.</title>
-<meta name="description" content="Built to democratize open-weight AI if mainstream platforms get restricted or shut off. Free, private, offline AI, agent clusters, and maps on your own phone or computer.">
-<meta name="theme-color" content="#05070b">
+<meta name="description" content="Built to democratize open-weight AI if mainstream platforms get restricted or shut off. Free, private, offline AI, specialized agents, and maps on your own phone or computer.">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -29,239 +29,222 @@
   <div class="wrap nav-inner">
     <a class="brand" href="#top" aria-label="Blackout home">
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="16" r="7.5" fill="currentColor"/><path d="M16 3a13 13 0 0 1 0 26" fill="none" stroke="#67e8f9" stroke-width="1.6"/></svg></span>
-      <span class="brand-word">BLACKOUT</span>
+      <span class="brand-word">Blackout</span>
     </a>
     <nav class="nav-links" aria-label="Primary">
-      <a href="#why">Why Blackout</a>
+      <a href="#why">Why</a>
       <a href="#start">Install</a>
-      <a href="#features">Features</a>
+      <a href="#features">Capabilities</a>
       <a href="#trust">Security</a>
     </nav>
-    <div style="display:flex;align-items:center;gap:8px">
-      <a class="btn btn-primary btn-sm" href="./app.html">Launch App</a>
-    </div>
+    <a class="btn btn-nav" href="./app.html">Launch App</a>
   </div>
 </header>
 
 <main id="main">
-  <!-- HERO -->
   <section class="hero">
     <div class="hero-bg" aria-hidden="true">
-      <div class="grid"></div>
-      <div class="orb orb-a"></div>
-      <div class="orb orb-b"></div>
+      <div class="eclipse"></div>
       <div class="horizon"></div>
     </div>
 
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <div class="eyebrow-row">
-          <span class="eyebrow"><span class="dot"></span>Open-Weight · Unrestricted · Offline First</span>
-          <span class="air-pill" id="siteAirplanePill" data-state="caching"><span class="dot"></span><span id="siteAirplaneText">Preparing Airplane Mode…</span></span>
-        </div>
-        <h1 class="headline">AI nobody can<br><span class="grad">turn off.</span></h1>
-        <p class="sub">Built to democratize AI access if mainstream platforms get restricted, gated, or cut off. Run open-weight models, agent clusters, and offline maps directly on your own phone or computer—zero cloud, zero permission.</p>
-
-        <div class="cta-row">
-          <a class="btn btn-primary" id="hero-cta" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Mac</a>
-          <a class="btn btn-ghost" id="hero-secondary" href="./app.html">Launch Web &amp; Phone App</a>
-        </div>
-
-        <div class="os-switch">
-          <div class="os-switch-head">
-            <span class="muted">Choose device</span>
-            <span class="os-detected" id="os-detected"></span>
-          </div>
-          <div class="tabs tabs-os" role="tablist" aria-label="Select your device">
-            <button class="tab" role="tab" data-os="mac" aria-selected="false">Mac</button>
-            <button class="tab" role="tab" data-os="windows" aria-selected="false">Windows</button>
-            <button class="tab" role="tab" data-os="linux" aria-selected="false">Linux</button>
-            <button class="tab" role="tab" data-os="phone" aria-selected="false">iPhone &amp; Android</button>
-          </div>
-        </div>
+    <div class="wrap hero-copy">
+      <div class="eyebrow-row">
+        <p class="eyebrow">Blackout · Open-weight · Offline first</p>
+        <span class="air-pill" id="siteAirplanePill" data-state="caching"><span class="dot"></span><span id="siteAirplaneText">Preparing Airplane Mode…</span></span>
       </div>
-
-      <div class="hero-visual" aria-hidden="true">
-        <div class="device">
-          <div class="device-bar">
-            <span class="tl"></span><span class="tl"></span><span class="tl"></span>
-            <span class="device-url">blackout · local only</span>
-          </div>
-          <img src="assets/blackout-app.png" width="1280" height="800" alt="Blackout offline AI interface" loading="eager" decoding="async">
-        </div>
-        <div class="float-card float-a"><span class="dot dot-em"></span> Airplane Mode · still answering</div>
-        <div class="float-card float-b"><span class="lock">◆</span> 0 bytes sent to the cloud</div>
+      <h1 class="headline">AI nobody can<br><span class="grad">turn off.</span></h1>
+      <p class="sub">Built to democratize AI access if mainstream platforms are ever restricted, gated, or shut off. Unrestricted open-weight models, agents, and offline maps—running directly on your phone or computer.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="hero-cta" href="./app.html">Launch App</a>
+        <a class="btn btn-ghost" id="hero-secondary" href="#start">Get Desktop Kit</a>
       </div>
     </div>
 
     <div class="wrap">
-      <ul class="trust-bar" aria-label="Highlights">
-        <li><span class="tb-ico">✦</span>Unrestricted Open Weights</li>
-        <li><span class="tb-ico">◌</span>Zero Gatekeepers</li>
-        <li><span class="tb-ico">⌁</span>Airplane Mode Ready</li>
-        <li><span class="tb-ico">✓</span>Verified Open Source</li>
-      </ul>
+      <figure class="showcase">
+        <div class="showcase-glow" aria-hidden="true"></div>
+        <div class="showcase-frame">
+          <img src="assets/blackout-app.png" width="1280" height="800" alt="Blackout running locally with chat, specialized agents, and a live app preview" loading="eager" decoding="async">
+        </div>
+        <div class="showcase-floor" aria-hidden="true"></div>
+      </figure>
     </div>
   </section>
 
-  <!-- WHY BLACKOUT -->
   <section class="section" id="why" aria-labelledby="why-title">
     <div class="wrap">
-      <div class="section-head">
+      <div class="section-head section-head-center">
         <p class="kicker">Why Blackout</p>
         <h2 id="why-title">Intelligence shouldn’t have a kill switch.</h2>
-        <p class="sub">Blackout exists to keep open AI accessible to everyone—even if mainstream AI platforms are heavily restricted, paywalled, or taken offline.</p>
+        <p class="lead">Open AI should stay available on hardware you already own.</p>
       </div>
-      <div class="simple-grid simple-grid-3">
-        <article class="tcard">
+      <div class="pillar-grid">
+        <article class="pillar">
           <h3>Democratized Access</h3>
-          <p>Run open-weight models locally for free, with no accounts, subscriptions, or corporate gatekeepers.</p>
+          <p>Free, open-weight AI on your own hardware with no accounts, subscriptions, or corporate gatekeepers.</p>
         </article>
-        <article class="tcard">
+        <article class="pillar">
           <h3>Unrestricted by Design</h3>
-          <p>No remote company can revoke your access, throttle your model, or decide what you’re allowed to ask.</p>
+          <p>No remote company can revoke your access, throttle your model, or decide what you are allowed to ask.</p>
         </article>
-        <article class="tcard">
+        <article class="pillar">
           <h3>Built for a Blackout</h3>
-          <p>AI chat, agent clusters, persistent memory, offline maps, and local comms all keep running in Airplane Mode.</p>
+          <p>Chat, agents, memory, local comms, and maps keep working even in Airplane Mode.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- GET STARTED -->
   <section class="section" id="start" aria-labelledby="start-title">
     <div class="wrap">
-      <div class="section-head">
-        <p class="kicker">Install</p>
-        <h2 id="start-title">Two simple steps. Nothing else to download.</h2>
+      <div class="section-head section-head-center">
+        <p class="kicker">Get Started</p>
+        <h2 id="start-title">Ready in two steps.</h2>
+        <p class="lead">Nothing extra to configure. Pick your device below.</p>
       </div>
 
-      <div class="tabs tabs-os tabs-lg" role="tablist" aria-label="Setup by device" id="start-tabs">
+      <div class="tabs tabs-os" role="tablist" aria-label="Setup by device" id="start-tabs">
+        <button class="tab" role="tab" id="tab-phone" data-os="phone" aria-controls="panel-phone" aria-selected="false">Phone</button>
         <button class="tab" role="tab" id="tab-mac" data-os="mac" aria-controls="panel-mac" aria-selected="false">Mac</button>
         <button class="tab" role="tab" id="tab-windows" data-os="windows" aria-controls="panel-windows" aria-selected="false">Windows</button>
         <button class="tab" role="tab" id="tab-linux" data-os="linux" aria-controls="panel-linux" aria-selected="false">Linux</button>
-        <button class="tab" role="tab" id="tab-phone" data-os="phone" aria-controls="panel-phone" aria-selected="false">iPhone &amp; Android</button>
       </div>
 
-      <!-- MAC -->
-      <div class="panel" role="tabpanel" id="panel-mac" data-os="mac" aria-labelledby="tab-mac" hidden>
-        <div class="quick-install">
-          <div class="qi-col">
-            <span class="step-num">1</span>
-            <h3>Download Blackout</h3>
-            <p>One click, then double-click the zip.</p>
-            <a class="btn btn-primary btn-sm" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Mac</a>
-          </div>
-          <div class="qi-col">
-            <span class="step-num">2</span>
-            <h3>Open and run</h3>
-            <p>Paste this in Terminal — Blackout launches right away, 100% private and offline.</p>
-            <div class="cmd-wrap">
-              <pre class="cmd"><code>./run.sh</code></pre>
-              <button class="copy" type="button" data-copy="./run.sh">Copy</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- WINDOWS -->
-      <div class="panel" role="tabpanel" id="panel-windows" data-os="windows" aria-labelledby="tab-windows" hidden>
-        <div class="quick-install">
-          <div class="qi-col">
-            <span class="step-num">1</span>
-            <h3>Download Blackout</h3>
-            <p>One click, then click Extract All.</p>
-            <a class="btn btn-primary btn-sm" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Windows</a>
-          </div>
-          <div class="qi-col">
-            <span class="step-num">2</span>
-            <h3>Open and run</h3>
-            <p>Paste this in Terminal — Blackout launches right away, 100% private and offline.</p>
-            <div class="cmd-wrap">
-              <pre class="cmd"><code>powershell -ExecutionPolicy Bypass -File .\run.ps1</code></pre>
-              <button class="copy" type="button" data-copy="powershell -ExecutionPolicy Bypass -File .\run.ps1">Copy</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- LINUX -->
-      <div class="panel" role="tabpanel" id="panel-linux" data-os="linux" aria-labelledby="tab-linux" hidden>
-        <div class="quick-install">
-          <div class="qi-col">
-            <span class="step-num">1</span>
-            <h3>Download Blackout</h3>
-            <p>One line — copy and paste:</p>
-            <div class="cmd-wrap">
-              <pre class="cmd"><code>git clone https://github.com/mg528/blackout-ai.git &amp;&amp; cd blackout-ai</code></pre>
-              <button class="copy" type="button" data-copy="git clone https://github.com/mg528/blackout-ai.git && cd blackout-ai">Copy</button>
-            </div>
-          </div>
-          <div class="qi-col">
-            <span class="step-num">2</span>
-            <h3>Open and run</h3>
-            <p>Blackout launches right away, 100% private and offline.</p>
-            <div class="cmd-wrap">
-              <pre class="cmd"><code>./run.sh</code></pre>
-              <button class="copy" type="button" data-copy="./run.sh">Copy</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- PHONE (iPhone & Android) -->
       <div class="panel" role="tabpanel" id="panel-phone" data-os="phone" aria-labelledby="tab-phone" hidden>
-        <div class="phone-card-simple">
-          <div class="phone-top-bar">
+        <div class="install-surface">
+          <div class="install-head">
             <div>
-              <h3>iPhone &amp; Android: 2 steps, nothing to download</h3>
-              <p class="muted" style="margin:4px 0 0">Just add Blackout to your Home Screen and open it once.</p>
+              <h3>iPhone &amp; Android</h3>
+              <p class="muted">Add Blackout to your Home Screen, then open it once while online.</p>
             </div>
             <span class="air-pill" id="phoneAirplanePill" data-state="caching"><span class="dot"></span><span id="phoneAirplaneText">Preparing Airplane Mode…</span></span>
           </div>
-
-          <div class="phone-cta-row">
+          <div class="install-actions">
             <a class="btn btn-primary" href="./app.html">Launch Blackout App</a>
-            <button class="btn btn-ghost hidden" id="androidInstallBtn" type="button">Install App (Android)</button>
+            <button class="btn btn-ghost hidden" id="androidInstallBtn" type="button">Install App</button>
           </div>
+          <ol class="steps">
+            <li class="step">
+              <span class="step-num">01</span>
+              <div>
+                <h3>Add to Home Screen</h3>
+                <p>iPhone (Safari): Open the app, tap Share → Add to Home Screen.</p>
+                <p>Android (Chrome): Tap Install App or ⋮ → Add to Home screen.</p>
+              </div>
+            </li>
+            <li class="step">
+              <span class="step-num">02</span>
+              <div>
+                <h3>Open once while online</h3>
+                <p>Blackout prepares itself automatically in seconds. Once it shows Ready for Airplane Mode ✓, it works offline anytime.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
 
-          <div class="quick-install" style="margin-top:14px">
-            <div class="qi-col">
-              <span class="step-num">1</span>
-              <h3>Add to Home Screen</h3>
-              <p><strong>iPhone (Safari):</strong> Open the app, tap <strong>Share → Add to Home Screen</strong>.<br><strong>Android (Chrome):</strong> Tap <strong>Install App</strong> above or <strong>⋮ → Add to Home screen</strong>.</p>
-            </div>
-            <div class="qi-col">
-              <span class="step-num">2</span>
-              <h3>Open the Blackout icon once while online</h3>
-              <p>It sets itself up automatically in a few seconds. Once you see <strong>Ready for Airplane Mode ✓</strong>, it works offline anytime — nothing else to download.</p>
-            </div>
-          </div>
+      <div class="panel" role="tabpanel" id="panel-mac" data-os="mac" aria-labelledby="tab-mac" hidden>
+        <div class="install-surface">
+          <ol class="steps">
+            <li class="step">
+              <span class="step-num">01</span>
+              <div>
+                <h3>Download Blackout</h3>
+                <p>Save the kit, then unzip it on your Mac.</p>
+                <a class="btn btn-primary" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Mac</a>
+              </div>
+            </li>
+            <li class="step">
+              <span class="step-num">02</span>
+              <div>
+                <h3>Run locally</h3>
+                <p>Open Terminal in the unzipped folder and run:</p>
+                <div class="cmd-wrap">
+                  <pre class="cmd"><code>./run.sh</code></pre>
+                  <button class="copy" type="button" data-copy="./run.sh">Copy</button>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-windows" data-os="windows" aria-labelledby="tab-windows" hidden>
+        <div class="install-surface">
+          <ol class="steps">
+            <li class="step">
+              <span class="step-num">01</span>
+              <div>
+                <h3>Download Blackout</h3>
+                <p>Save the kit, then choose Extract All.</p>
+                <a class="btn btn-primary" href="https://github.com/mg528/blackout-ai/archive/refs/heads/main.zip">Download for Windows</a>
+              </div>
+            </li>
+            <li class="step">
+              <span class="step-num">02</span>
+              <div>
+                <h3>Run locally</h3>
+                <p>Open PowerShell in the extracted folder and run:</p>
+                <div class="cmd-wrap">
+                  <pre class="cmd"><code>powershell -ExecutionPolicy Bypass -File .\run.ps1</code></pre>
+                  <button class="copy" type="button" data-copy="powershell -ExecutionPolicy Bypass -File .\run.ps1">Copy</button>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-linux" data-os="linux" aria-labelledby="tab-linux" hidden>
+        <div class="install-surface">
+          <ol class="steps">
+            <li class="step">
+              <span class="step-num">01</span>
+              <div>
+                <h3>Download Blackout</h3>
+                <p>Clone the repository, or download the zip if you prefer.</p>
+                <div class="cmd-wrap">
+                  <pre class="cmd"><code>git clone https://github.com/mg528/blackout-ai.git &amp;&amp; cd blackout-ai</code></pre>
+                  <button class="copy" type="button" data-copy="git clone https://github.com/mg528/blackout-ai.git && cd blackout-ai">Copy</button>
+                </div>
+              </div>
+            </li>
+            <li class="step">
+              <span class="step-num">02</span>
+              <div>
+                <h3>Run locally</h3>
+                <p>From the project folder, run:</p>
+                <div class="cmd-wrap">
+                  <pre class="cmd"><code>./run.sh</code></pre>
+                  <button class="copy" type="button" data-copy="./run.sh">Copy</button>
+                </div>
+              </div>
+            </li>
+          </ol>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- FEATURES -->
   <section class="section" id="features" aria-labelledby="feat-title">
     <div class="wrap">
-      <div class="section-head">
-        <p class="kicker">Features</p>
-        <h2 id="feat-title">Everything offline. Nothing extra.</h2>
+      <div class="section-head section-head-center">
+        <p class="kicker">Capabilities</p>
+        <h2 id="feat-title">Everything you need. All on your device.</h2>
       </div>
-      <div class="simple-grid">
+      <div class="bento">
         <article class="card">
           <h3>Unrestricted Local AI</h3>
-          <p>Open-weight models run directly in your phone’s browser or at full speed on Mac, Windows, and Linux.</p>
+          <p>Run open-weight models directly in your phone’s browser or at full speed on Mac, Windows, and Linux.</p>
         </article>
         <article class="card">
-          <h3>Multi-Chat &amp; Agent Clusters</h3>
-          <p>Start new chats like ChatGPT or Grok, and run 6 built-in agents or multi-agent clusters offline.</p>
+          <h3>AI Agents &amp; Clusters</h3>
+          <p>Switch between specialized agents or coordinate multi-agent clusters in clean, ChatGPT-style threads.</p>
         </article>
         <article class="card">
           <h3>Tesla-Style Offline Maps</h3>
-          <p>Full-bleed dark vector map with 100 built-in cities and airports, GPS, routing, and Sun Compass.</p>
+          <p>Full-bleed dark vector navigation with built-in cities and airports, GPS tracking, routing, and Sun Compass.</p>
         </article>
         <article class="card">
           <h3>Persistent Local Memory</h3>
@@ -269,24 +252,24 @@
         </article>
         <article class="card">
           <h3>Offline Comms &amp; Location</h3>
-          <p>Local Wi-Fi chat, voice, and live teammate map pins with zero internet or cell service required.</p>
+          <p>Local Wi-Fi chat, voice, and live teammate pins on the map with zero internet or cell signal.</p>
         </article>
         <article class="card">
-          <h3>Airplane Mode First</h3>
-          <p>Add to Home Screen once on iPhone or Android, or run one command on desktop. Zero accounts or cloud calls.</p>
+          <h3>Zero Cloud. Zero Accounts.</h3>
+          <p>Instant Airplane Mode launch with no logins, no subscriptions, and zero data leaving your device.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- MODELS -->
   <section class="section" id="models" aria-labelledby="models-title">
     <div class="wrap">
-      <div class="section-head">
+      <div class="section-head section-head-center">
         <p class="kicker">Models</p>
-        <h2 id="models-title">Right-sized for your hardware</h2>
+        <h2 id="models-title">Right-sized for your hardware.</h2>
+        <p class="lead">Pick a tier. Blackout recommends models that fit the device in your hands.</p>
       </div>
-      <div class="tabs tabs-lg" role="tablist" aria-label="Hardware tier" id="tier-tabs">
+      <div class="tabs tabs-tier" role="tablist" aria-label="Hardware tier" id="tier-tabs">
         <button class="tab active" role="tab" data-tier="lite" aria-selected="true">Any Laptop / Phone</button>
         <button class="tab" role="tab" data-tier="mid" aria-selected="false">16 GB Laptop</button>
         <button class="tab" role="tab" data-tier="pro" aria-selected="false">32+ GB Workstation</button>
@@ -295,14 +278,13 @@
     </div>
   </section>
 
-  <!-- SECURITY / TRUST -->
   <section class="section" id="trust" aria-labelledby="trust-title">
     <div class="wrap">
-      <div class="section-head">
+      <div class="section-head section-head-center">
         <p class="kicker">Security</p>
-        <h2 id="trust-title">Verify everything yourself</h2>
+        <h2 id="trust-title">Verify everything yourself.</h2>
       </div>
-      <div class="simple-grid simple-grid-3">
+      <div class="trust-grid">
         <article class="tcard">
           <h3>Zero cloud</h3>
           <p>Chats, files, and memory stay on your hardware—never sent to any server.</p>
@@ -326,8 +308,8 @@
 
 <footer class="footer">
   <div class="wrap footer-inner">
-    <span>BLACKOUT · Free &amp; Open Source (MIT)</span>
-    <div style="display:flex;gap:14px">
+    <span>Blackout · Free and open source</span>
+    <div class="footer-links">
       <a href="./app.html">Launch App</a>
       <a href="https://github.com/mg528/blackout-ai" target="_blank" rel="noopener">GitHub</a>
     </div>

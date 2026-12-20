@@ -1,5 +1,5 @@
 /* Blackout v3 Mobile PWA — Multi-Chat IndexedDB, Memory, Agent Clusters, Tesla Maps, Comms & Auto Offline AI */
-const SW_CACHE_VERSION = "blackout-site-v6";
+const SW_CACHE_VERSION = "blackout-site-v7";
 const AGENTS_KEY = "blackout.agents.v1";
 const CLUSTERS_KEY = "blackout.clusters.v1";
 const SETTINGS_KEY = "blackout.pwa.settings.v1";
