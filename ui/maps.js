@@ -5,6 +5,11 @@
   var POI_KEY = "blackout_v3_pois";
   var REC_KEY = "blackout_v3_recents";
   var DEG = Math.PI / 180;
+  var BO = window.BlackoutOffline || null;
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function toast(msg) { if (window.BlackoutApp && window.BlackoutApp.toast) window.BlackoutApp.toast(msg); }
 
   var PLACES = (window.BLACKOUT_PLACES_RAW || []).map(function (p) {
     return Array.isArray(p) ? { name: p[0], region: p[1], cat: p[2], lat: p[3], lon: p[4] } : p;
@@ -28,6 +33,7 @@
     commsPins: [],
     showCommsPins: true,
     showSun: false,
+    cat: "all",
     dragging: false,
     dragX: 0,
     dragY: 0,
@@ -158,6 +164,16 @@
     for (var i = 0; i < lands.length; i++) drawRing(lands[i], "#121b2b", "#22324c");
     var lakes = window.WORLD_LAKES || [];
     for (var j = 0; j < lakes.length; j++) drawRing(lakes[j], "#09111d", "#1b2b42");
+
+    // Dark street tiles from downloaded offline street packs (or live when online)
+    if (BO) {
+      BO.drawTiles(ctx, {
+        w: w, h: h, zoom: state.zoom,
+        project: function (lat, lon) { var q = project(lat, lon); return { x: q[0], y: q[1] }; },
+        unproject: function (x, y) { return unproject(x, y); }
+      });
+      BO.updateAttribution();
+    }
 
     // Built-in cities & airports
     ctx.font = "600 11px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif";
@@ -332,38 +348,71 @@
 
   function addRecent(place) {
     var recs = loadJson(REC_KEY, []).filter(function (x) { return x.name !== place.name; });
-    recs.unshift({ name: place.name, region: place.region || "", lat: place.lat, lon: place.lon, cat: place.cat || "city" });
+    recs.unshift({ name: place.name, region: place.region || "", lat: place.lat, lon: place.lon, cat: place.cat || "city", code: place.code || "", country: place.country || "", full: place.full || "" });
     saveJson(REC_KEY, recs.slice(0, 12));
   }
 
+  var routeSeq = 0;
   async function routeTo(place) {
     state.dest = place;
     addRecent(place);
+    if (BO && place.cat === "address" && !place.saved) BO.saveAddress(place);
     var from = state.myPos;
     var km = haversineKm(from.lat, from.lon, place.lat, place.lon);
     var brg = bearingDeg(from.lat, from.lon, place.lat, place.lon);
     var speeds = { driving: 82, cycling: 20, walking: 5 };
     var durMin = (km / (speeds[state.mode] || 82)) * 60;
     var coords = [[from.lat, from.lon], [place.lat, place.lon]];
+    var seq = ++routeSeq;
+    var mode = state.mode;
+    var road = null, source = "direct";
 
-    try {
-      var url = "/api/route?from=" + from.lat + "," + from.lon + "&to=" + place.lat + "," + place.lon + "&mode=" + encodeURIComponent(state.mode);
-      var r = await fetch(url);
-      if (r.ok) {
-        var d = await r.json();
-        if (d && d.distance_km != null) {
-          km = d.distance_km;
-          durMin = d.duration_min || durMin;
-          brg = d.bearing_deg != null ? d.bearing_deg : brg;
-          if (Array.isArray(d.geometry) && d.geometry.length >= 2) coords = d.geometry;
+    if (BO) {
+      var cached = BO.getCachedRoute(from, place, mode);
+      if (cached && cached.coords && cached.coords.length >= 2) { road = cached; source = "saved"; }
+    }
+    if (!road) {
+      try {
+        var url = "/api/route?from=" + from.lat + "," + from.lon + "&to=" + place.lat + "," + place.lon + "&mode=" + encodeURIComponent(mode);
+        var r = await fetch(url);
+        if (r.ok) {
+          var d = await r.json();
+          if (d && d.distance_km != null) {
+            km = d.distance_km;
+            durMin = d.duration_min || durMin;
+            brg = d.bearing_deg != null ? d.bearing_deg : brg;
+            if (Array.isArray(d.geometry) && d.geometry.length >= 2) coords = d.geometry;
+          }
         }
-      }
-    } catch (e) {}
-
-    state.route = { km: km, mi: km * 0.621371, durMin: durMin, bearing: brg, cardinal: cardinal(brg), coords: coords };
+      } catch (e) {}
+    }
+    if (seq !== routeSeq) return;
+    if (road) {
+      coords = road.coords;
+      km = road.distance_km;
+      durMin = road.duration_min;
+    }
+    state.route = { km: km, mi: km * 0.621371, durMin: durMin, bearing: brg, cardinal: cardinal(brg), coords: coords, steps: road ? road.steps : null, source: source };
     fitRoute(from, place);
     renderTripCard();
     draw();
+
+    // Online: fetch real road-by-road directions and save them for Airplane Mode / offline use
+    if (BO && BO.isOnline()) {
+      var fresh = await BO.fetchRoadRoute(from, place, mode);
+      if (fresh && seq === routeSeq && state.route && state.dest === place) {
+        BO.cacheRoute(from, place, mode, fresh);
+        state.route.coords = fresh.coords;
+        state.route.steps = fresh.steps;
+        state.route.km = fresh.distance_km;
+        state.route.mi = fresh.distance_km * 0.621371;
+        state.route.durMin = fresh.duration_min;
+        state.route.source = "osrm";
+        fitRoute(from, place);
+        renderTripCard();
+        draw();
+      }
+    }
   }
 
   function renderTripCard() {
@@ -376,45 +425,127 @@
     card.classList.remove("hidden");
     $("tripCueText").textContent = "Head " + state.route.cardinal + " (" + Math.round(state.route.bearing) + "°)";
     $("tripDestTitle").textContent = state.dest.name + (state.dest.region ? ", " + state.dest.region : "");
-    $("tripOriginSub").textContent = "From " + state.myPos.name + " (" + state.myPos.lat.toFixed(2) + ", " + state.myPos.lon.toFixed(2) + ")";
+    var srcTxt = state.route.source === "osrm" ? " · Road route (saved offline)" : state.route.source === "saved" ? " · Saved road route" : "";
+    $("tripOriginSub").textContent = "From " + state.myPos.name + " (" + state.myPos.lat.toFixed(2) + ", " + state.myPos.lon.toFixed(2) + ")" + srcTxt;
+    renderSteps();
     $("tripEtaVal").textContent = fmtDur(state.route.durMin);
     $("tripDistVal").textContent = state.route.mi.toFixed(1) + " mi";
     $("tripArrVal").textContent = fmtArrival(state.route.durMin);
   }
 
+  function renderSteps() {
+    var box = $("boSteps"), btn = $("boStepsBtn");
+    if (!box || !btn) return;
+    var steps = state.route && state.dest && state.route.steps;
+    if (!steps || !steps.length) { btn.style.display = "none"; box.classList.remove("open"); box.innerHTML = ""; return; }
+    btn.style.display = "";
+    btn.textContent = (box.classList.contains("open") ? "Hide" : "Show") + " " + steps.length + " turns";
+    box.innerHTML = steps.map(function (s) {
+      return '<div class="bo-step"><span class="a">' + esc(s.arrow) + '</span><span>' + esc(s.text) + '</span>' + (s.mi ? '<span class="d">' + s.mi + ' mi</span>' : '') + '</div>';
+    }).join("");
+  }
+
+  function extras() {
+    return {
+      custom: loadJson(POI_KEY, []).map(function (p) { return Object.assign({ cat: "custom", region: "Saved POI", saved: true }, p); }),
+      recents: loadJson(REC_KEY, [])
+    };
+  }
+
+  var onlineSeq = 0;
+  function addOnlineRow(dd, text, onClick) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "bo-online-row";
+    b.textContent = text;
+    if (onClick) b.addEventListener("click", onClick);
+    dd.appendChild(b);
+    return b;
+  }
+  function choosePlace(p) {
+    $("mapSearchInput").value = BO && p.builtin ? BO.placeLabel(p) : p.name;
+    $("mapSearchClear").classList.remove("hidden");
+    $("mapDropdown").classList.add("hidden");
+    routeTo(p);
+  }
+  function maybeOnlineLookup(q, items) {
+    if (!BO) return;
+    var dd = $("mapDropdown");
+    q = (q || "").trim();
+    var seq = ++onlineSeq;
+    if (!q || q.length < 3 || (state.cat !== "all" && state.cat !== "city")) return;
+    if (!BO.isOnline()) return;
+    var addr = BO.looksLikeAddress(q);
+    if (!addr && items.length >= 3) return;
+    var run = function () {
+      if (seq !== onlineSeq) return;
+      dd.classList.remove("hidden");
+      var status = addOnlineRow(dd, "🌐 Looking up street address online…");
+      BO.lookupAddress(q).then(function (found) {
+        if (seq !== onlineSeq) return;
+        status.remove();
+        if (!found.length) { if (!items.length) addOnlineRow(dd, "No street address found online."); return; }
+        var hdr = document.createElement("div");
+        hdr.className = "bo-sec";
+        hdr.textContent = "Street addresses · OpenStreetMap";
+        dd.appendChild(hdr);
+        found.forEach(function (p) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tesla-drop-item bo-addr";
+          btn.innerHTML = "<div><strong>📍 " + esc(p.name) + "</strong><div class='tesla-drop-sub'>" + esc(p.full || "Street address") + "</div></div><span class='tesla-drop-sub'>Address</span>";
+          btn.addEventListener("click", function () { choosePlace(p); });
+          dd.appendChild(btn);
+        });
+      });
+    };
+    if (addr) run();
+    else addOnlineRow(dd, "🌐 Search street addresses online", run);
+  }
+
   function renderDropdown(query) {
     var dd = $("mapDropdown");
-    var q = (query || "").trim().toLowerCase();
+    var raw = (query || "").trim();
+    var q = raw.toLowerCase();
+    var ex = extras();
     var items = [];
-    if (q === "recent") {
-      items = loadJson(REC_KEY, []);
-    } else if (q === "poi") {
-      items = loadJson(POI_KEY, []).map(function (p) { return Object.assign({ cat: "poi", region: "Saved POI" }, p); });
+    var cat = state.cat;
+    if (q === "recent" || cat === "recent") {
+      items = BO ? BO.search(q === "recent" ? "" : raw, "recent", ex) : ex.recents;
+    } else if (q === "poi" || cat === "saved") {
+      items = BO ? BO.search(q === "poi" ? "" : raw, "saved", ex) : ex.custom;
+    } else if (BO) {
+      items = BO.search(raw, cat, ex);
+      if (!raw && cat === "all") items = items.slice(0, 10);
     } else if (q) {
-      var pois = loadJson(POI_KEY, []).map(function (p) { return Object.assign({ cat: "poi", region: "Saved POI" }, p); });
-      items = pois.concat(PLACES).filter(function (p) {
+      items = ex.custom.concat(PLACES).filter(function (p) {
         return p.name.toLowerCase().indexOf(q) !== -1 || (p.region || "").toLowerCase().indexOf(q) !== -1;
       }).slice(0, 12);
     }
-    if (!items.length) {
-      dd.classList.add("hidden");
+    dd.innerHTML = "";
+    if (!items.length && !(BO && raw && BO.isOnline())) {
+      if (raw || cat !== "all") {
+        dd.innerHTML = '<div class="nav-empty" style="padding:10px;color:var(--muted);font-size:12px;text-align:center">' + (BO && !BO.db.loaded && raw ? "Loading offline places…" : "No matching places.") + '</div>';
+        dd.classList.remove("hidden");
+      } else {
+        dd.classList.add("hidden");
+      }
       return;
     }
-    dd.innerHTML = "";
     items.forEach(function (p) {
       var btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "tesla-drop-item";
       var km = haversineKm(state.myPos.lat, state.myPos.lon, p.lat, p.lon);
-      btn.innerHTML = "<div><strong>" + p.name + "</strong><div class='tesla-drop-sub'>" + (p.region || p.cat) + "</div></div><span class='tesla-drop-sub'>" + Math.round(km * 0.621371) + " mi</span>";
-      btn.addEventListener("click", function () {
-        $("mapSearchInput").value = p.name;
-        $("mapSearchClear").classList.remove("hidden");
-        dd.classList.add("hidden");
-        routeTo(p);
-      });
+      var label = BO && p.builtin ? BO.placeLabel(p) : p.name;
+      var sub = BO ? BO.placeSub(p) : (p.region || p.cat);
+      var ico = BO ? BO.iconFor(p) + " " : "";
+      btn.innerHTML = "<div><strong>" + ico + esc(label) + "</strong><div class='tesla-drop-sub'>" + esc(sub) + "</div></div><span class='tesla-drop-sub'>" + Math.round(km * 0.621371) + " mi</span>";
+      btn.addEventListener("click", function () { choosePlace(p); });
       dd.appendChild(btn);
     });
     dd.classList.remove("hidden");
+    if (q !== "recent" && q !== "poi") maybeOnlineLookup(raw, items);
   }
 
   function init() {
@@ -439,7 +570,7 @@
     window.addEventListener("mouseup", function () { state.dragging = false; });
     canvas.addEventListener("wheel", function (e) {
       e.preventDefault();
-      state.zoom = Math.max(1.4, Math.min(13, state.zoom + (e.deltaY < 0 ? 0.5 : -0.5)));
+      state.zoom = Math.max(1.4, Math.min(16, state.zoom + (e.deltaY < 0 ? 0.5 : -0.5)));
       draw();
     }, { passive: false });
 
@@ -449,6 +580,9 @@
     inp.addEventListener("input", function () {
       clr.classList.toggle("hidden", !inp.value);
       renderDropdown(inp.value);
+    });
+    inp.addEventListener("focus", function () {
+      if (!inp.value) renderDropdown("");
     });
     inp.addEventListener("keydown", function (e) {
       if (e.key === "Enter") {
@@ -460,6 +594,19 @@
       inp.value = ""; clr.classList.add("hidden"); $("mapDropdown").classList.add("hidden");
     });
 
+    // Category pills: All, Cities, ZIPs, Airports, Saved, Recent
+    var catRow = $("mapCatPills");
+    if (catRow) {
+      catRow.querySelectorAll(".tesla-qchip").forEach(function (ch) {
+        ch.addEventListener("click", function () {
+          state.cat = ch.getAttribute("data-cat") || "all";
+          catRow.querySelectorAll(".tesla-qchip").forEach(function (x) { x.classList.toggle("on", x === ch); });
+          renderDropdown(inp.value);
+          inp.focus();
+        });
+      });
+    }
+
     // Quick chips
     $("mapQuickChips").querySelectorAll(".tesla-qchip").forEach(function (ch) {
       ch.addEventListener("click", function () {
@@ -468,7 +615,7 @@
           renderDropdown(q);
           return;
         }
-        var found = PLACES.find(function (p) { return p.name.toLowerCase() === q.toLowerCase(); });
+        var found = (BO && BO.resolve(q, extras())) || PLACES.find(function (p) { return p.name.toLowerCase() === q.toLowerCase(); });
         if (found) {
           inp.value = found.name;
           clr.classList.remove("hidden");
@@ -489,7 +636,7 @@
     });
 
     $("endTripBtn").addEventListener("click", function () {
-      state.dest = null; state.route = null; renderTripCard(); draw();
+      state.dest = null; state.route = null; routeSeq++; renderTripCard(); draw();
     });
 
     $("askNavAgentBtn").addEventListener("click", function () {
@@ -511,7 +658,7 @@
     });
 
     // Floating right glass controls
-    $("mapZoomInBtn").addEventListener("click", function () { state.zoom = Math.min(13, state.zoom + 0.8); draw(); });
+    $("mapZoomInBtn").addEventListener("click", function () { state.zoom = Math.min(16, state.zoom + 0.8); draw(); });
     $("mapZoomOutBtn").addEventListener("click", function () { state.zoom = Math.max(1.4, state.zoom - 0.8); draw(); });
     $("mapRecenterBtn").addEventListener("click", function () {
       state.lat = state.myPos.lat; state.lon = state.myPos.lon; state.zoom = Math.max(6.2, state.zoom); draw();
@@ -551,13 +698,45 @@
 
     window.addEventListener("resize", draw);
     animate();
+
+    if (BO) {
+      BO.setRedraw(function () { draw(); });
+      BO.loadPlaces().then(function () {
+        var hud = $("mapPlacesHud");
+        if (hud && BO.db.loaded) hud.textContent = BO.db.count.toLocaleString() + " offline places";
+      });
+      var acts = document.querySelector("#teslaTripCard .trip-actions");
+      if (acts && !$("boStepsBtn")) {
+        var sb = document.createElement("button");
+        sb.type = "button"; sb.id = "boStepsBtn"; sb.className = "bo-steps-btn"; sb.style.display = "none";
+        sb.textContent = "Show turns";
+        acts.insertBefore(sb, acts.firstChild);
+        var box = document.createElement("div");
+        box.id = "boSteps"; box.className = "bo-steps";
+        $("teslaTripCard").appendChild(box);
+        sb.addEventListener("click", function () { box.classList.toggle("open"); renderSteps(); });
+      }
+      BO.mountPacksUI($("mapsView"), {
+        getCenter: function () { return { name: "Map center", lat: state.lat, lon: state.lon }; },
+        getSelection: function () {
+          if (state.dest) return { name: BO.placeLabel(state.dest) || state.dest.name, lat: state.dest.lat, lon: state.dest.lon };
+          if (state.myPos && state.myPos.src !== "default") return { name: "My Location", lat: state.myPos.lat, lon: state.myPos.lon };
+          return null;
+        },
+        jumpTo: function (lat, lon, radiusKm) { state.lat = lat; state.lon = lon; state.zoom = radiusKm > 20 ? 11 : 12; draw(); },
+        redraw: draw,
+        toast: toast
+      }, $("mapsView"), "bo-packs-fab");
+      var pb = $("boPacksBtn");
+      if (pb) { pb.style.right = "18px"; pb.style.bottom = "52px"; }
+    }
   }
 
   window.BlackoutMap = {
     init: init,
     resize: draw,
     routeToName: function (name) {
-      var p = PLACES.find(function (x) { return x.name.toLowerCase() === String(name || "").toLowerCase(); });
+      var p = (BO && BO.resolve(name, extras())) || PLACES.find(function (x) { return x.name.toLowerCase() === String(name || "").toLowerCase(); });
       if (p) return routeTo(p);
     },
     setCommsLocations: function (locs) {

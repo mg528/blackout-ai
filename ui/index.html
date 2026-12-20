@@ -133,7 +133,7 @@
       <div class="tesla-search-shell">
         <div class="tesla-search-pill">
           <span style="color:var(--accent);font-size:16px">⌕</span>
-          <input id="mapSearchInput" type="text" placeholder="Navigate to city, airport, or saved POI…" autocomplete="off" aria-label="Navigate search">
+          <input id="mapSearchInput" type="text" placeholder="Search city, ZIP, airport, or street address…" autocomplete="off" aria-label="Navigate search">
           <button class="tesla-clear-btn hidden" id="mapSearchClear" title="Clear search">✕</button>
         </div>
         <div class="tesla-quick-row" id="mapQuickChips">
@@ -143,6 +143,14 @@
           <button class="tesla-qchip" data-q="Tokyo">Tokyo</button>
           <button class="tesla-qchip" data-q="recent">Recents</button>
           <button class="tesla-qchip" data-q="poi">Saved POIs</button>
+        </div>
+        <div class="tesla-quick-row" id="mapCatPills" role="tablist" aria-label="Place categories">
+          <button class="tesla-qchip on" data-cat="all">All</button>
+          <button class="tesla-qchip" data-cat="city">Cities</button>
+          <button class="tesla-qchip" data-cat="zip">ZIPs</button>
+          <button class="tesla-qchip" data-cat="airport">Airports</button>
+          <button class="tesla-qchip" data-cat="saved">Saved</button>
+          <button class="tesla-qchip" data-cat="recent">Recent</button>
         </div>
         <div class="tesla-dropdown hidden" id="mapDropdown"></div>
       </div>
@@ -199,6 +207,8 @@
         <span id="mapCoordsHud">38.83°, -104.82°</span>
         <span>•</span>
         <span id="mapPinsCountHud">0 live pins</span>
+        <span>•</span>
+        <span id="mapPlacesHud">Offline places</span>
       </div>
     </section>
 
@@ -398,6 +408,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="/world-data.js"></script>
+<script src="/maps-offline.js"></script>
 <script src="/maps.js"></script>
 <script src="/app.js"></script>
 </body>

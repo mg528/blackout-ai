@@ -1,5 +1,5 @@
 /* Blackout v3 Mobile PWA — Multi-Chat IndexedDB, Memory, Agent Clusters, Tesla Maps, Comms & Auto Offline AI */
-const SW_CACHE_VERSION = "blackout-site-v8";
+const SW_CACHE_VERSION = "blackout-site-v9";
 const AGENTS_KEY = "blackout.agents.v1";
 const CLUSTERS_KEY = "blackout.clusters.v1";
 const SETTINGS_KEY = "blackout.pwa.settings.v1";
@@ -504,7 +504,7 @@ function updateTopBar() {
     }
   } else if (state.view === "maps") {
     $("topTitle").textContent = "Blackout Maps";
-    $("topSub").textContent = "100 Places · GPS & Sun Compass";
+    $("topSub").textContent = window.BlackoutOffline ? window.BlackoutOffline.countLabel() : "Offline Places · GPS & Sun Compass";
   } else if (state.view === "agents") {
     $("topTitle").textContent = state.agentsSeg === "clusters" ? "Agent Clusters" : "Agents";
     $("topSub").textContent = state.agentsSeg === "clusters" ? allClusters().length + " Multi-Agent Workflows" : allAgents().length + " Offline Specialists";
@@ -1294,6 +1294,7 @@ async function pollCommsHub() {
 /* ---------- Host Bridge for Maps ---------- */
 window.BlackoutHost = {
   toast, openModal, closeModal,
+  refreshTopSub() { if (state.view === "maps") updateTopBar(); },
   async askNavigator(promptText) {
     await createNewChat("agent", "navigator", "Route Guidance");
     setView("chat");

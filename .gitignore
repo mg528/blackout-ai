@@ -22,4 +22,4 @@ __pycache__/
 offline-bundle*/
 
 # Persistent local SQLite memory & chat database
-data/
+/data/

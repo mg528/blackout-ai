@@ -1,5 +1,5 @@
 /* Blackout PWA — network-first HTML for fresh pages, cache-first assets for Airplane Mode */
-const VERSION = "blackout-site-v8";
+const VERSION = "blackout-site-v9";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -9,6 +9,8 @@ const PRECACHE = [
   "./app-ui.css",
   "./app-ui.js",
   "./maps-engine.js",
+  "./maps-offline.js",
+  "./data/places-40k.json",
   "./manifest.json",
   "./assets/favicon.svg",
   "./assets/apple-touch-icon.png",

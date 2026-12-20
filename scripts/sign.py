@@ -14,7 +14,9 @@ import tempfile
 from pathlib import Path
 
 EXCLUDE_FILES = {"MANIFEST.sha256", "MANIFEST.sha256.sig", ".DS_Store"}
-EXCLUDE_DIRS = {".git", "__pycache__", "bin", "workspace", "maps", "data"}
+EXCLUDE_DIRS = {".git", "__pycache__", "bin", "workspace", "maps"}
+# Runtime SQLite/memory dir at kit root only; ui/data and docs/data hold shipped offline map data.
+EXCLUDE_ROOT_DIRS = {"data"}
 EXCLUDE_EXTS = {".gguf", ".part", ".key", ".pem", ".pmtiles", ".mbtiles"}
 
 
@@ -32,7 +34,8 @@ def sha256_file(path: Path) -> str:
 def collect_kit_files(kit_dir: Path) -> list[Path]:
     files: list[Path] = []
     for root, dirs, filenames in os.walk(kit_dir):
-        dirs[:] = sorted(d for d in dirs if d not in EXCLUDE_DIRS)
+        at_root = Path(root).resolve() == kit_dir.resolve()
+        dirs[:] = sorted(d for d in dirs if d not in EXCLUDE_DIRS and not (at_root and d in EXCLUDE_ROOT_DIRS))
         for name in sorted(filenames):
             if name in EXCLUDE_FILES:
                 continue
