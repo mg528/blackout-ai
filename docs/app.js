@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const SW_CACHE = "blackout-site-v4";
+  const SW_CACHE = "blackout-site-v5";
 
   function detectOS() {
     const ua = navigator.userAgent || "";
@@ -149,8 +149,16 @@
   }
 
   if ("serviceWorker" in navigator) {
+    // Auto-update: when a NEW service worker takes over an existing install, reload once to show the new version.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
     navigator.serviceWorker.register("./sw.js", { scope: "./" })
-      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => { if (navigator.onLine && reg && reg.update) reg.update().catch(() => {}); return navigator.serviceWorker.ready; })
       .then(() => updateAirplaneBadges())
       .catch(() => {});
   }

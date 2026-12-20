@@ -41,7 +41,7 @@
   </header>
 
   <!-- Single Deduplicated Setup Bar (auto-hides once ready!) -->
-  <div class="setup-bar" id="setupBar" data-state="preparing" role="status" aria-live="polite">
+  <div class="setup-bar hidden" id="setupBar" data-state="preparing" role="status" aria-live="polite">
     <div class="setup-row"><span class="setup-dot"></span><span id="setupText">Preparing offline AI… · keep open a few seconds</span></div>
     <div class="setup-track" id="setupTrack"><div class="setup-fill" id="setupFill"></div></div>
   </div>
@@ -285,6 +285,7 @@
         <div class="card">
           <h3>More</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="secondary" id="checkUpdateBtn" style="flex:1 1 auto">Check for app update</button>
             <a class="btn-secondary" href="./index.html?site=1" style="text-decoration:none;flex:1 1 auto">Desktop Download Site</a>
             <button type="button" class="danger" id="resetAppBtn" style="flex:1 1 auto">Reset Local Data</button>
           </div>
