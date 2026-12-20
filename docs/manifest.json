@@ -1,8 +1,8 @@
 {
   "name": "Blackout",
   "short_name": "Blackout",
-  "description": "Your AI. Your device. Zero cloud. Free, private AI that runs on your own device.",
-  "start_url": "./",
+  "description": "Your AI. Your device. Zero cloud. Offline AI, agents, memory & maps.",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
@@ -10,7 +10,8 @@
   "theme_color": "#05070b",
   "categories": [
     "productivity",
-    "utilities"
+    "utilities",
+    "navigation"
   ],
   "icons": [
     {
