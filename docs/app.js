@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const SW_CACHE = "blackout-site-v6";
+  const SW_CACHE = "blackout-site-v7";
 
   function detectOS() {
     const ua = navigator.userAgent || "";
@@ -96,7 +96,7 @@
     const grid = document.getElementById("tier-cards");
     if (!grid) return;
     grid.innerHTML = (TIERS[tier] || TIERS.lite).map((m) =>
-      '<article class="card"><div class="tier-head"><h3>' + m.name + '</h3><span class="tier-size">' + m.size + '</span></div><p>' + m.desc + '</p></article>'
+      '<article class="card tier-card"><div class="tier-head"><h3>' + m.name + '</h3><span class="tier-size">' + m.size + '</span></div><p>' + m.desc + '</p></article>'
     ).join("");
   }
   document.querySelectorAll('#tier-tabs .tab').forEach((b) => {

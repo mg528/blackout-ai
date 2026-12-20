@@ -1,5 +1,5 @@
-/* Blackout PWA — bulletproof cache-first service worker for instant Airplane Mode launch */
-const VERSION = "blackout-site-v6";
+/* Blackout PWA — network-first HTML for fresh pages, cache-first assets for Airplane Mode */
+const VERSION = "blackout-site-v7";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -23,6 +23,43 @@ const PRECACHE = [
   "./vendor/wllama/wllama-compat.wasm"
 ];
 
+function isHtmlRequest(req, url) {
+  if (req.mode === "navigate") return true;
+  const path = url.pathname;
+  return path.endsWith("/") || path.endsWith("/index.html") || path.endsWith("/app.html") || path.endsWith("index.html") || path.endsWith("app.html");
+}
+
+function htmlCacheKey(url) {
+  const path = url.pathname;
+  const isApp = path.endsWith("/app.html") || path.endsWith("app.html");
+  return new URL(isApp ? "./app.html" : "./index.html", self.registration.scope).href;
+}
+
+async function matchHtml(cache, req, key) {
+  return (await cache.match(req, { ignoreSearch: true })) ||
+         (await cache.match(key, { ignoreSearch: true })) ||
+         (await cache.match(new URL("./index.html", self.registration.scope).href, { ignoreSearch: true })) ||
+         (await cache.match(new URL("./app.html", self.registration.scope).href, { ignoreSearch: true }));
+}
+
+async function networkFirstHtml(req, url) {
+  const cache = await caches.open(VERSION);
+  const key = htmlCacheKey(url);
+  try {
+    const fresh = await fetch(req.url, {
+      cache: "no-cache",
+      credentials: "same-origin",
+      redirect: "follow"
+    });
+    if (fresh && fresh.ok && (fresh.type === "basic" || fresh.type === "default")) {
+      cache.put(key, fresh.clone()).catch(() => {});
+      if (req.url !== key) cache.put(req.url, fresh.clone()).catch(() => {});
+    }
+    if (fresh) return fresh;
+  } catch (_) {}
+  return (await matchHtml(cache, req, key)) || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(VERSION)
@@ -45,50 +82,23 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigations: cache-first (stale-while-revalidate) for instant Airplane Mode launch
-  if (req.mode === "navigate") {
-    event.respondWith((async () => {
-      const cache = await caches.open(VERSION);
-      const isApp = url.pathname.endsWith("/app.html");
-      const targetUrl = new URL(isApp ? "./app.html" : "./index.html", self.registration.scope).href;
-      const cached = await cache.match(req, { ignoreSearch: true }) || await cache.match(targetUrl, { ignoreSearch: true });
-
-      const networkPromise = fetch(req).then((res) => {
-        if (res && res.ok && res.type === "basic") {
-          cache.put(targetUrl, res.clone()).catch(() => {});
-        }
-        return res;
-      }).catch(() => null);
-
-      if (cached) {
-        event.waitUntil(networkPromise);
-        return cached;
-      }
-      const fresh = await networkPromise;
-      if (fresh) return fresh;
-      return (await cache.match(new URL("./app.html", self.registration.scope).href)) ||
-             (await cache.match(new URL("./index.html", self.registration.scope).href)) ||
-             new Response("Offline", { status: 503 });
-    })());
+  if (isHtmlRequest(req, url)) {
+    event.respondWith(networkFirstHtml(req, url));
     return;
   }
 
-  // Same-origin assets: cache-first (stale-while-revalidate)
   event.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const cached = await cache.match(req, { ignoreSearch: true });
-    const networkPromise = fetch(req).then((res) => {
-      if (res && res.ok && res.type === "basic") {
-        cache.put(req, res.clone()).catch(() => {});
+    if (cached) return cached;
+    try {
+      const fresh = await fetch(req);
+      if (fresh && fresh.ok && fresh.type === "basic") {
+        cache.put(req, fresh.clone()).catch(() => {});
       }
-      return res;
-    }).catch(() => null);
-
-    if (cached) {
-      event.waitUntil(networkPromise);
-      return cached;
+      return fresh || new Response("", { status: 504 });
+    } catch (_) {
+      return new Response("", { status: 504 });
     }
-    const fresh = await networkPromise;
-    return fresh || new Response("", { status: 504 });
   })());
 });
