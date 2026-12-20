@@ -1,5 +1,5 @@
 /* Blackout PWA — bulletproof cache-first service worker for instant Airplane Mode launch */
-const VERSION = "blackout-site-v3";
+const VERSION = "blackout-site-v4";
 const PRECACHE = [
   "./",
   "./index.html",
