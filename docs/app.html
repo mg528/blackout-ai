@@ -51,7 +51,15 @@
     <!-- 1. CHAT VIEW -->
     <section class="view active" id="view-chat" aria-label="Chat">
       <div class="chat-scroll" id="chatMessages"></div>
+      <div class="photo-preview-bar hidden" id="photoPreviewBar" aria-live="polite"></div>
       <div class="composer">
+        <input type="file" id="cameraInput" accept="image/*" hidden>
+        <button type="button" class="cam-btn" id="cameraBtn" aria-label="Identify photo" title="Take or choose a photo to identify offline">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+        </button>
         <textarea id="msgInput" rows="1" placeholder="Message Blackout…" aria-label="Message input"></textarea>
         <button type="button" class="send-btn" id="sendBtn" aria-label="Send message">↑</button>
       </div>
@@ -403,6 +411,7 @@
 
 <script src="./maps-offline.js"></script>
 <script src="./maps-engine.js"></script>
+<script src="./vision-offline.js"></script>
 <script type="module" src="./app-ui.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* Blackout v3 Mobile PWA — Multi-Chat IndexedDB, Memory, Agent Clusters, Tesla Maps, Comms & Auto Offline AI */
-const SW_CACHE_VERSION = "blackout-site-v9";
+const SW_CACHE_VERSION = "blackout-site-v10";
 const AGENTS_KEY = "blackout.agents.v1";
 const CLUSTERS_KEY = "blackout.clusters.v1";
 const SETTINGS_KEY = "blackout.pwa.settings.v1";
@@ -254,6 +254,7 @@ const state = {
   settings: Object.assign({ desktopUrl: "", useDesktop: false, lastModelId: "", callsign: "NOMAD-1", commsHubUrl: "" }, LS.get(SETTINGS_KEY, {})),
   streaming: false,
   abortCtrl: null,
+  pendingPhoto: null,
   // AI engine
   wllama: null,
   wllamaMod: null,
@@ -864,6 +865,47 @@ function buildSystemPrompt(agent, queryText) {
   return sys;
 }
 
+function renderAssistantBubbleHtml(m) {
+  let html = "";
+  if (m.visionResult && window.BlackoutVision) {
+    html += window.BlackoutVision.renderResultCardHtml(m.visionResult, esc);
+  } else if (m.visionPending) {
+    html += '<div class="vision-card"><div class="vision-card-head"><span class="vision-badge">Offline Visual ID</span><span class="vision-cat">Analyzing on-device…</span></div></div>';
+  }
+  if (m.content) {
+    html += (html ? '<div class="vision-text">' : '') + renderFormattedText(m.content) + (html ? '</div>' : '');
+  } else if (!html) {
+    html = renderFormattedText("…");
+  }
+  return html;
+}
+
+function renderPhotoPreview() {
+  const bar = $("photoPreviewBar");
+  const camBtn = $("cameraBtn");
+  const input = $("msgInput");
+  if (!bar) return;
+  if (!state.pendingPhoto) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    if (camBtn) camBtn.classList.remove("has-photo");
+    if (input) input.placeholder = "Message Blackout…";
+    return;
+  }
+  if (camBtn) camBtn.classList.add("has-photo");
+  if (input) input.placeholder = "Ask about this photo… (or tap ↑ to identify)";
+  bar.classList.remove("hidden");
+  bar.innerHTML =
+    '<img class="photo-preview-thumb" src="' + state.pendingPhoto.dataUrl + '" alt="Selected photo">' +
+    '<div class="photo-preview-meta">' +
+      '<div class="photo-preview-title">' + esc(state.pendingPhoto.name || "Photo ready") + '</div>' +
+      '<div class="photo-preview-sub">Ready for 100% offline visual ID</div>' +
+    '</div>' +
+    '<button type="button" class="photo-preview-remove" id="removePhotoBtn" aria-label="Remove photo">×</button>';
+  const rm = $("removePhotoBtn");
+  if (rm) rm.addEventListener("click", () => { state.pendingPhoto = null; renderPhotoPreview(); });
+}
+
 function renderMessages() {
   const el = $("chatMessages");
   const c = activeChat();
@@ -898,9 +940,10 @@ function renderMessages() {
     const row = document.createElement("div");
     row.className = "msg " + m.role + (m.isFinal ? " cluster-final" : "");
     const label = m.role === "user" ? "You" : ((m.agentIcon ? m.agentIcon + " " : "") + (m.agentName || getAgent(c.targetId).name));
+    const userHtml = (m.photoDataUrl ? '<img class="msg-photo" src="' + m.photoDataUrl + '" alt="Attached photo">' : '') + esc(m.content).replace(/\n/g, "<br>");
     row.innerHTML =
       '<div class="msg-meta">' + esc(label) + '</div>' +
-      '<div class="bubble">' + (m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : renderFormattedText(m.content || "…")) + '</div>';
+      '<div class="bubble">' + (m.role === "user" ? userHtml : renderAssistantBubbleHtml(m)) + '</div>';
     el.appendChild(row);
   });
   el.scrollTop = el.scrollHeight;
@@ -932,7 +975,7 @@ async function runModelTurn(messages, temp, outMsg, signal) {
         try {
           const j = JSON.parse(raw);
           const d = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
-          if (d) { outMsg.content += d; if (lastBubble) { lastBubble.innerHTML = renderFormattedText(outMsg.content); $("chatMessages").scrollTop = $("chatMessages").scrollHeight; } }
+          if (d) { outMsg.content += d; if (lastBubble) { lastBubble.innerHTML = renderAssistantBubbleHtml(outMsg); $("chatMessages").scrollTop = $("chatMessages").scrollHeight; } }
         } catch {}
       }
     }
@@ -978,7 +1021,7 @@ async function generateLocal(messages, temp, outMsg, signal, lastBubble) {
       const bubbles = $("chatMessages").querySelectorAll(".msg.assistant .bubble");
       const lb = bubbles[bubbles.length - 1] || lastBubble;
       if (lb) {
-        lb.innerHTML = renderFormattedText(outMsg.content);
+        lb.innerHTML = renderAssistantBubbleHtml(outMsg);
         $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
       }
     }
@@ -1009,15 +1052,19 @@ async function recoverEngine() {
 async function sendMessage() {
   if (state.streaming) { if (state.abortCtrl) state.abortCtrl.abort(); return; }
   const input = $("msgInput");
-  const text = input.value.trim();
-  if (!text) return;
+  const rawText = input.value.trim();
+  const attachedPhoto = state.pendingPhoto;
+  if (!rawText && !attachedPhoto) return;
+  const text = rawText || "Identify this photo";
 
   const useDesktop = state.settings.useDesktop && state.settings.desktopUrl;
-  if (!state.loadedModelId && !useDesktop) {
+  let llmReady = Boolean(state.loadedModelId || useDesktop);
+  if (!llmReady && !attachedPhoto) {
     const cachedFirst = OFFLINE_MODELS.find((m) => state.cachedModelUrls.has(m.url));
     if (cachedFirst) {
       await loadOrDownloadModel(cachedFirst.id, { silent: true });
-      if (!state.loadedModelId) return;
+      llmReady = Boolean(state.loadedModelId);
+      if (!llmReady) return;
     } else {
       if (state.loadingModelId) toast("Preparing offline AI… " + ((state.downloadProgress[state.loadingModelId] || {}).pct || 0) + "%");
       else if (!navigator.onLine) toast("Connect once to finish setting up offline AI.");
@@ -1032,10 +1079,15 @@ async function sendMessage() {
     c.title = text.replace(/\s+/g, " ").slice(0, 42);
   }
   input.value = ""; input.style.height = "auto";
-  c.messages.push({ role: "user", content: text, ts: Date.now() });
+  state.pendingPhoto = null;
+  renderPhotoPreview();
+
+  const userMsg = { role: "user", content: text, ts: Date.now() };
+  if (attachedPhoto) userMsg.photoDataUrl = attachedPhoto.dataUrl;
+  c.messages.push(userMsg);
   c.updatedAt = Date.now();
   await idbPut("chats", c);
-  autoExtractMemories(text);
+  if (rawText) autoExtractMemories(rawText);
   renderChatList();
   updateTopBar();
 
@@ -1045,7 +1097,36 @@ async function sendMessage() {
   sendBtn.textContent = "■"; sendBtn.classList.add("stop");
 
   try {
-    if (c.targetType === "cluster") {
+    if (attachedPhoto) {
+      const ag = c.targetType === "cluster" ? getAgent("general") : getAgent(c.targetId);
+      const msgObj = { role: "assistant", content: "", agentName: ag.name, agentIcon: ag.icon, visionPending: true, ts: Date.now() };
+      c.messages.push(msgObj);
+      renderMessages();
+
+      if (!window.BlackoutVision) throw new Error("Offline vision module unavailable.");
+      const visionResult = await window.BlackoutVision.classifyImage(attachedPhoto.dataUrl);
+      msgObj.visionPending = false;
+      msgObj.visionResult = visionResult;
+      c.updatedAt = Date.now();
+      await idbPut("chats", c);
+      renderMessages();
+
+      // If local LLM is cached/loaded or desktop LAN is active, follow up with helpful context right below the ID card.
+      if (!llmReady) {
+        const cachedFirst = OFFLINE_MODELS.find((m) => state.cachedModelUrls.has(m.url));
+        if (cachedFirst) {
+          await loadOrDownloadModel(cachedFirst.id, { silent: true });
+          llmReady = Boolean(state.loadedModelId);
+        }
+      }
+      if (llmReady && !state.abortCtrl.signal.aborted) {
+        const visionPrompt = window.BlackoutVision.formatPromptContext(visionResult) + "\n\nUser question: " + text;
+        await runModelTurn([
+          { role: "system", content: buildSystemPrompt(ag, text) },
+          { role: "user", content: visionPrompt }
+        ], ag.temperature || 0.6, msgObj, state.abortCtrl.signal);
+      }
+    } else if (c.targetType === "cluster") {
       const cl = getCluster(c.targetId);
       const memberOutputs = [];
       for (const mId of cl.members) {
@@ -1086,10 +1167,13 @@ async function sendMessage() {
   } catch (err) {
     if (err && err.name !== "AbortError") {
       const last = c.messages[c.messages.length - 1];
-      if (last && last.role === "assistant" && !last.content) {
-        last.content = isEngineCrash(err)
-          ? "The on-device AI needed a quick restart and couldn't finish this reply. Please send your message again."
-          : "Couldn't generate a reply: " + (err.message || "please try again.");
+      if (last && last.role === "assistant") {
+        last.visionPending = false;
+        if (!last.visionResult) {
+          last.content = isEngineCrash(err)
+            ? "The on-device AI needed a quick restart and couldn't finish this reply. Please send your message again."
+            : "Couldn't generate a reply: " + (err.message || "please try again.");
+        }
       }
     }
   } finally {
@@ -1340,6 +1424,22 @@ async function init() {
 
   // Chat composer
   $("sendBtn").addEventListener("click", sendMessage);
+  if ($("cameraBtn") && $("cameraInput")) {
+    $("cameraBtn").addEventListener("click", () => $("cameraInput").click());
+    $("cameraInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const dataUrl = window.BlackoutVision ? await window.BlackoutVision.fileToDataUrl(file, 640) : "";
+        state.pendingPhoto = { file, dataUrl, name: file.name || "Photo" };
+        renderPhotoPreview();
+        $("msgInput").focus();
+      } catch (err) {
+        toast("Could not load photo: " + (err.message || "unsupported image"));
+      }
+    });
+  }
   $("msgInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
   $("msgInput").addEventListener("input", function () { this.style.height = "auto"; this.style.height = Math.min(120, this.scrollHeight) + "px"; });
 

@@ -398,3 +398,26 @@ button{cursor:pointer}
 
 .tesla-qchip.on{border-color:var(--accent);background:rgba(56,189,248,.2);color:#fff}
 #mapCatPills{margin-top:-2px}
+
+
+/* ---------- Offline Camera / Visual ID ---------- */
+.cam-btn { display: inline-flex; align-items: center; justify-content: center; }
+.cam-btn.has-photo { border-color: var(--accent, #2997ff); color: var(--accent, #2997ff); }
+.att-thumb { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; vertical-align: middle; margin-right: 6px; border: 1px solid rgba(255,255,255,0.2); }
+.msg-photo { display: block; max-width: 260px; max-height: 240px; width: auto; height: auto; border-radius: 12px; margin-bottom: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.14); }
+.vision-card { background: rgba(12, 14, 18, 0.85); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.vision-card:last-child { margin-bottom: 0; }
+.vision-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.vision-badge { font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: #34d399; background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 999px; padding: 2px 9px; }
+.vision-cat { font-size: 11.5px; color: rgba(235, 235, 245, 0.65); }
+.vision-rows { display: flex; flex-direction: column; gap: 8px; }
+.vision-row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.vision-label { font-size: 13.5px; color: rgba(245, 245, 247, 0.85); font-weight: 500; }
+.vision-row.top .vision-label { font-size: 15px; font-weight: 600; color: #ffffff; }
+.vision-pct { font-size: 12.5px; font-variant-numeric: tabular-nums; color: rgba(235, 235, 245, 0.72); }
+.vision-row.top .vision-pct { color: #34d399; font-weight: 600; }
+.vision-bar { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.vision-bar-fill { height: 100%; border-radius: 999px; background: rgba(255, 255, 255, 0.35); }
+.vision-row.top .vision-bar-fill { background: linear-gradient(90deg, #34d399, #2997ff); }
+.vision-foot { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; color: rgba(235, 235, 245, 0.55); }
+.vision-text { margin-top: 8px; }

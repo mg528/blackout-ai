@@ -1035,9 +1035,17 @@ class BlackoutHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Not found"})
             return
         data = target.read_bytes()
-        ctype, _ = mimetypes.guess_type(str(target))
-        if not ctype:
+        ext = target.suffix.lower()
+        if ext == ".wasm":
+            ctype = "application/wasm"
+        elif ext == ".mjs":
+            ctype = "application/javascript"
+        elif ext == ".onnx":
             ctype = "application/octet-stream"
+        else:
+            ctype, _ = mimetypes.guess_type(str(target))
+            if not ctype:
+                ctype = "application/octet-stream"
         if ctype.startswith("text/") or ctype in ("application/javascript", "application/json", "image/svg+xml"):
             ctype = f"{ctype}; charset=utf-8"
         self.send_response(200)
@@ -1085,8 +1093,8 @@ class BlackoutHandler(BaseHTTPRequestHandler):
 
         if path == "/sw.js":
             sw_js = (
-                "const CACHE = 'blackout-v3-shell';\n"
-                "const ASSETS = ['/', '/manifest.json', '/app.css', '/world-data.js', '/maps.js', '/maps-offline.js', '/data/places-40k.json', '/app.js'];\n"
+                "const CACHE = 'blackout-v5-shell';\n"
+                "const ASSETS = ['/', '/manifest.json', '/app.css', '/world-data.js', '/maps.js', '/maps-offline.js', '/data/places-40k.json', '/vision-offline.js', '/vendor/vision/ort.wasm.min.js', '/vendor/vision/ort-wasm-simd-threaded.mjs', '/vendor/vision/ort-wasm-simd-threaded.wasm', '/vendor/vision/mobilenetv2-12-int8.onnx', '/vendor/vision/imagenet-labels.json', '/app.js'];\n"
                 "self.addEventListener('install', (e) => {\n"
                 "  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));\n"
                 "});\n"
