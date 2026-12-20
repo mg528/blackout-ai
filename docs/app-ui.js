@@ -1,9 +1,9 @@
-/* Blackout Standalone Mobile App — Chat, Agents, Memory, Offline Maps & On-Device Wllama AI */
-const SW_CACHE_VERSION = "blackout-site-v3";
+/* Blackout v3 Mobile PWA — Multi-Chat IndexedDB, Memory, Agent Clusters, Tesla Maps, Comms & Auto Offline AI */
+const SW_CACHE_VERSION = "blackout-site-v4";
 const AGENTS_KEY = "blackout.agents.v1";
-const HIST_PREFIX = "blackout.history.v1.";
-const MEM_KEY = "blackout.memory.v1";
+const CLUSTERS_KEY = "blackout.clusters.v1";
 const SETTINGS_KEY = "blackout.pwa.settings.v1";
+const DEFAULT_MODEL_ID = "smollm2-360m";
 
 const OFFLINE_MODELS = [
   {
@@ -95,12 +95,29 @@ const BUILTIN_AGENTS = [
   }
 ];
 
+const BUILTIN_CLUSTERS = [
+  {
+    id: "cluster-build-ship", builtin: true, icon: "⚡", name: "Build & Ship",
+    desc: "Architects, validates, and packages an idea end-to-end",
+    members: ["coder", "analyst", "writer"], mode: "sequential"
+  },
+  {
+    id: "cluster-field-ops", builtin: true, icon: "🛰", name: "Field Ops",
+    desc: "Combines off-grid survival protocol with route & bearing planning",
+    members: ["survival", "navigator"], mode: "sequential"
+  },
+  {
+    id: "cluster-strategy", builtin: true, icon: "◆", name: "Strategy Room",
+    desc: "Executive analysis, sharp positioning, and decisive action plan",
+    members: ["analyst", "writer", "general"], mode: "roundtable"
+  }
+];
+
 const $ = (id) => document.getElementById(id);
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-
 function esc(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -122,7 +139,6 @@ function renderFormattedText(src) {
   }
   return out;
 }
-
 function inlineFmt(s) {
   s = esc(s);
   s = s.replace(/`([^`\n]+)`/g, "<code>$1</code>");
@@ -130,7 +146,6 @@ function inlineFmt(s) {
   s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>");
   return s;
 }
-
 function renderInlineBlock(text) {
   const lines = text.split("\n");
   let html = "", list = null, para = [];
@@ -147,11 +162,8 @@ function renderInlineBlock(text) {
     } else if (/^\s*#{1,4}\s+/.test(ln)) {
       flushPara(); closeList();
       html += "<p><strong>" + inlineFmt(ln.replace(/^\s*#{1,4}\s+/, "")) + "</strong></p>";
-    } else if (!ln.trim()) {
-      flushPara(); closeList();
-    } else {
-      closeList(); para.push(ln);
-    }
+    } else if (!ln.trim()) { flushPara(); closeList(); }
+    else { closeList(); para.push(ln); }
   }
   flushPara(); closeList();
   return html;
@@ -164,86 +176,347 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
-
 function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
 function closeModal(id) { const el = $(id); if (el) el.classList.remove("open"); }
+
+/* ---------- IndexedDB (blackout-v3-db: chats + memories) ---------- */
+let dbPromise = null;
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open("blackout-v3-db", 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("chats")) db.createObjectStore("chats", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("memories")) db.createObjectStore("memories", { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+async function idbGetAll(storeName) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, "readonly");
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch { return []; }
+}
+async function idbPut(storeName, obj) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).put(obj);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch { return false; }
+}
+async function idbDelete(storeName, id) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).delete(id);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch { return false; }
+}
+async function idbClear(storeName) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).clear();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch { return false; }
+}
 
 /* ---------- State ---------- */
 const state = {
   view: "chat",
-  activeId: LS.get("blackout.activeAgent.v1", "general"),
+  agentsSeg: "agents",
+  chats: [],
+  activeChatId: null,
   customAgents: LS.get(AGENTS_KEY, []),
-  memory: LS.get(MEM_KEY, []),
-  settings: Object.assign({ desktopUrl: "", useDesktop: false, lastModelId: "" }, LS.get(SETTINGS_KEY, {})),
-  messages: [],
+  customClusters: LS.get(CLUSTERS_KEY, []),
+  memories: [],
+  settings: Object.assign({ desktopUrl: "", useDesktop: false, lastModelId: "", callsign: "NOMAD-1", commsHubUrl: "" }, LS.get(SETTINGS_KEY, {})),
   streaming: false,
   abortCtrl: null,
-  // AI engine state
+  // AI engine
   wllama: null,
   wllamaMod: null,
   loadedModelId: null,
   loadingModelId: null,
   cachedModelUrls: new Set(),
-  downloadProgress: {}, // id -> { pct, text }
+  downloadProgress: {},
   appCached: false,
   engineCached: false,
+  autoSetupChecked: false,
+  autoSetupError: false,
+  // Comms
+  commsConnected: false,
+  commsPollTimer: null,
+  commsMessages: [],
+  lastCoord: { lat: 38.8339, lon: -104.8214, alt: null, ts: Date.now() },
   editingAgentId: null
 };
 
+function saveSettings() { LS.set(SETTINGS_KEY, state.settings); }
 function allAgents() {
   const overrides = {};
   state.customAgents.forEach((a) => { overrides[a.id] = a; });
   const list = BUILTIN_AGENTS.map((b) => overrides[b.id] ? Object.assign({}, b, overrides[b.id], { builtin: true }) : b);
-  state.customAgents.forEach((a) => {
-    if (!BUILTIN_AGENTS.some((b) => b.id === a.id)) list.push(a);
-  });
+  state.customAgents.forEach((a) => { if (!BUILTIN_AGENTS.some((b) => b.id === a.id)) list.push(a); });
   return list;
 }
 function getAgent(id) { return allAgents().find((a) => a.id === id) || BUILTIN_AGENTS[0]; }
-function loadHistory(id) { return LS.get(HIST_PREFIX + id, []); }
-function saveHistory(id, msgs) { LS.set(HIST_PREFIX + id, msgs.slice(-60)); }
-function saveSettings() { LS.set(SETTINGS_KEY, state.settings); }
+function allClusters() { return BUILTIN_CLUSTERS.concat(state.customClusters); }
+function getCluster(id) { return allClusters().find((c) => c.id === id) || BUILTIN_CLUSTERS[0]; }
+function activeChat() { return state.chats.find((c) => c.id === state.activeChatId) || state.chats[0] || null; }
 
-/* ---------- View Switching ---------- */
+/* ---------- Multi-Chat CRUD (IndexedDB) ---------- */
+async function createNewChat(targetType = "agent", targetId = "general", initialTitle = "") {
+  const now = Date.now();
+  const chat = {
+    id: "chat-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+    title: initialTitle || (targetType === "cluster" ? getCluster(targetId).name : "New Chat"),
+    targetType,
+    targetId,
+    pinned: false,
+    createdAt: now,
+    updatedAt: now,
+    messages: []
+  };
+  state.chats.unshift(chat);
+  state.activeChatId = chat.id;
+  LS.set("blackout.activeChatId.v3", chat.id);
+  await idbPut("chats", chat);
+  renderChatList();
+  renderMessages();
+  updateTopBar();
+  return chat;
+}
+
+async function selectChat(chatId) {
+  const c = state.chats.find((x) => x.id === chatId);
+  if (!c) return;
+  state.activeChatId = c.id;
+  LS.set("blackout.activeChatId.v3", c.id);
+  closeDrawer();
+  renderChatList();
+  renderMessages();
+  updateTopBar();
+}
+
+async function togglePinChat(chatId) {
+  const c = state.chats.find((x) => x.id === chatId);
+  if (!c) return;
+  c.pinned = !c.pinned;
+  await idbPut("chats", c);
+  renderChatList();
+}
+
+async function renameChat(chatId) {
+  const c = state.chats.find((x) => x.id === chatId);
+  if (!c) return;
+  const next = window.prompt("Rename chat:", c.title);
+  if (next && next.trim()) {
+    c.title = next.trim().slice(0, 60);
+    await idbPut("chats", c);
+    renderChatList();
+    updateTopBar();
+  }
+}
+
+async function deleteChat(chatId) {
+  state.chats = state.chats.filter((x) => x.id !== chatId);
+  await idbDelete("chats", chatId);
+  if (!state.chats.length) await createNewChat("agent", "general");
+  else if (state.activeChatId === chatId) {
+    state.activeChatId = state.chats[0].id;
+    LS.set("blackout.activeChatId.v3", state.activeChatId);
+  }
+  renderChatList();
+  renderMessages();
+  updateTopBar();
+}
+
+function renderChatList() {
+  const el = $("chatList");
+  if (!el) return;
+  const q = ($("chatSearchInput") ? $("chatSearchInput").value : "").trim().toLowerCase();
+  const filtered = state.chats
+    .filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => (m.content || "").toLowerCase().includes(q)))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+  const pinned = filtered.filter((c) => c.pinned);
+  const today = filtered.filter((c) => !c.pinned && (c.updatedAt || 0) >= startOfToday.getTime());
+  const earlier = filtered.filter((c) => !c.pinned && (c.updatedAt || 0) < startOfToday.getTime());
+
+  el.innerHTML = "";
+  const appendGroup = (label, items) => {
+    if (!items.length) return;
+    const g = document.createElement("div");
+    g.className = "drawer-group";
+    g.textContent = label;
+    el.appendChild(g);
+    items.forEach((c) => {
+      const row = document.createElement("div");
+      row.className = "chat-row" + (c.id === state.activeChatId ? " active" : "");
+      const tag = c.targetType === "cluster" ? ("⚡ " + getCluster(c.targetId).name) : getAgent(c.targetId).name;
+      row.innerHTML =
+        '<div class="chat-row-main"><div class="chat-row-title">' + esc(c.title) + '</div><div class="chat-row-sub">' + esc(tag) + ' · ' + c.messages.length + ' msg' + (c.messages.length === 1 ? '' : 's') + '</div></div>' +
+        '<div class="chat-row-acts">' +
+          '<button type="button" data-act="pin" title="' + (c.pinned ? "Unpin" : "Pin") + '">' + (c.pinned ? "📌" : "📍") + '</button>' +
+          '<button type="button" data-act="ren" title="Rename">✎</button>' +
+          '<button type="button" data-act="del" title="Delete">✕</button>' +
+        '</div>';
+      row.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-act]");
+        if (btn) {
+          e.stopPropagation();
+          if (btn.dataset.act === "pin") togglePinChat(c.id);
+          else if (btn.dataset.act === "ren") renameChat(c.id);
+          else if (btn.dataset.act === "del") deleteChat(c.id);
+          return;
+        }
+        selectChat(c.id);
+      });
+      el.appendChild(row);
+    });
+  };
+  appendGroup("Pinned", pinned);
+  appendGroup("Today", today);
+  appendGroup("Earlier", earlier);
+  if (!filtered.length) el.innerHTML = '<div class="note" style="padding:12px;text-align:center">No matching chats.</div>';
+}
+
+function openDrawer() { $("chatsDrawer").classList.add("open"); $("drawerBackdrop").classList.add("open"); renderChatList(); }
+function closeDrawer() { $("chatsDrawer").classList.remove("open"); $("drawerBackdrop").classList.remove("open"); }
+
+/* ---------- Persistent IndexedDB Memory + Auto-Extraction ---------- */
+async function addMemory(text, source = "manual") {
+  text = (text || "").trim();
+  if (!text) return null;
+  if (state.memories.some((m) => m.text.toLowerCase() === text.toLowerCase())) return null;
+  const item = { id: "mem-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5), text, source, createdAt: Date.now() };
+  state.memories.unshift(item);
+  await idbPut("memories", item);
+  renderMemory();
+  return item;
+}
+
+async function autoExtractMemories(userText) {
+  const patterns = [
+    /\b(?:my name is|call me)\s+([A-Z][a-zA-Z0-9 _-]{1,28})/i,
+    /\b(?:my callsign is|callsign:?\s+)([A-Za-z0-9_-]{2,20})/i,
+    /\b(?:i live in|i am based in|based in)\s+([A-Za-z0-9 ,.-]{2,40})/i,
+    /\b(?:i prefer|my preference is)\s+([^.!?\n]{3,65})/i,
+    /\bremember(?:\s+that)?\s+([^.!?\n]{4,90})/i
+  ];
+  for (const rx of patterns) {
+    const m = rx.exec(userText);
+    if (m && m[0]) {
+      const clean = m[0].replace(/^remember(?:\s+that)?\s+/i, "").trim();
+      if (clean.length >= 4) await addMemory(clean, "auto");
+    }
+  }
+}
+
+function recallMemories(queryText, limit = 8) {
+  if (!state.memories.length) return [];
+  const words = (queryText || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  const scored = state.memories.map((m) => {
+    const low = m.text.toLowerCase();
+    let score = 0;
+    words.forEach((w) => { if (low.includes(w)) score += 2; });
+    return { m, score };
+  });
+  scored.sort((a, b) => b.score - a.score || (b.m.createdAt || 0) - (a.m.createdAt || 0));
+  return scored.slice(0, limit).map((x) => x.m.text);
+}
+
+function renderMemory() {
+  const list = $("memList");
+  const cnt = state.memories.length;
+  if ($("memCountBadge")) $("memCountBadge").textContent = cnt + " fact" + (cnt === 1 ? "" : "s");
+  if ($("drawerMemCount")) $("drawerMemCount").textContent = String(cnt);
+  if (!list) return;
+  const q = ($("memSearchInput") ? $("memSearchInput").value : "").trim().toLowerCase();
+  const shown = state.memories.filter((m) => !q || m.text.toLowerCase().includes(q));
+  if (!shown.length) {
+    list.innerHTML = '<div class="note" style="text-align:center;padding:10px">' + (cnt ? "No matching memories." : "No memories saved yet. Chat naturally or add a fact above.") + '</div>';
+    return;
+  }
+  list.innerHTML = "";
+  shown.forEach((m) => {
+    const item = document.createElement("div");
+    item.className = "mem-item";
+    item.innerHTML = '<span>' + esc(m.text) + (m.source === "auto" ? ' <small style="color:var(--cyan)">(auto)</small>' : '') + '</span><button type="button" aria-label="Delete">✕</button>';
+    item.querySelector("button").addEventListener("click", async () => {
+      state.memories = state.memories.filter((x) => x.id !== m.id);
+      await idbDelete("memories", m.id);
+      renderMemory();
+    });
+    list.appendChild(item);
+  });
+}
+
+/* ---------- Views & Topbar ---------- */
 function setView(name) {
   state.view = name;
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
   document.querySelectorAll(".nav-tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
+  $("drawerBtn").classList.toggle("hidden", name !== "chat");
   $("newChatBtn").classList.toggle("hidden", name !== "chat");
-  if (name === "maps" && window.BlackoutMaps) {
-    setTimeout(() => window.BlackoutMaps.onShow(), 30);
-  }
-  if (name === "settings") {
-    refreshReadiness();
-    refreshCachedModels();
-  }
+  if (name === "maps" && window.BlackoutMaps) setTimeout(() => window.BlackoutMaps.onShow(), 30);
+  if (name === "comms") renderCoordCard();
+  if (name === "settings") { refreshReadiness(); refreshCachedModels(); renderMemory(); }
   updateTopBar();
 }
 
 function updateTopBar() {
-  const agent = getAgent(state.activeId);
+  const c = activeChat();
   const loaded = OFFLINE_MODELS.find((m) => m.id === state.loadedModelId);
   if (state.view === "chat") {
-    $("topTitle").textContent = agent.name.toUpperCase();
-    $("topSub").textContent = loaded ? loaded.name + " · On-Device" : (state.settings.useDesktop && state.settings.desktopUrl ? "Desktop Wi-Fi Mode" : "Offline AI & Agents");
+    if (c && c.targetType === "cluster") {
+      const cl = getCluster(c.targetId);
+      $("topTitle").textContent = cl.icon + " " + cl.name;
+      $("topSub").textContent = cl.members.length + "-Agent Cluster · " + (loaded ? loaded.name : "Offline AI");
+    } else {
+      const ag = getAgent(c ? c.targetId : "general");
+      $("topTitle").textContent = c && c.title && c.title !== "New Chat" ? c.title : ag.name;
+      $("topSub").textContent = ag.name + " · " + (loaded ? loaded.name : "Offline AI");
+    }
   } else if (state.view === "maps") {
-    $("topTitle").textContent = "OFFLINE MAPS";
+    $("topTitle").textContent = "Tesla Offline Maps";
     $("topSub").textContent = "100 Places · GPS & Sun Compass";
   } else if (state.view === "agents") {
-    $("topTitle").textContent = "AGENTS";
-    $("topSub").textContent = allAgents().length + " Ready Offline";
-  } else if (state.view === "memory") {
-    $("topTitle").textContent = "LOCAL MEMORY";
-    $("topSub").textContent = state.memory.length + " Private Fact" + (state.memory.length === 1 ? "" : "s");
+    $("topTitle").textContent = state.agentsSeg === "clusters" ? "Agent Clusters" : "Agents";
+    $("topSub").textContent = state.agentsSeg === "clusters" ? allClusters().length + " Multi-Agent Workflows" : allAgents().length + " Offline Specialists";
+  } else if (state.view === "comms") {
+    $("topTitle").textContent = "Offline Comms";
+    $("topSub").textContent = state.commsConnected ? "LAN Hub Connected" : "Airplane-Mode GPS & Pins";
   } else {
-    $("topTitle").textContent = "SETTINGS";
-    $("topSub").textContent = "Airplane Mode & Offline AI";
+    $("topTitle").textContent = "Settings";
+    $("topSub").textContent = "Offline AI & Memory Vault";
   }
 }
 
-/* ---------- Service Worker & Airplane Mode Readiness ---------- */
+/* ---------- Service Worker + Deduplicated Readiness & Auto Offline AI ---------- */
 async function registerSW() {
   if (!("serviceWorker" in navigator)) return;
   try {
@@ -254,142 +527,105 @@ async function registerSW() {
 }
 
 async function refreshReadiness() {
-  let appOk = false;
-  let engineOk = false;
+  let appOk = false, engineOk = false;
   try {
     if ("caches" in window) {
       const cache = await caches.open(SW_CACHE_VERSION);
-      const keys = await cache.keys();
-      const urls = keys.map((r) => r.url);
-      appOk = urls.some((u) => u.endsWith("/app.html") || u.endsWith("app.html")) &&
-              urls.some((u) => u.endsWith("/maps-engine.js") || u.endsWith("maps-engine.js"));
-      engineOk = urls.some((u) => u.includes("vendor/wllama/index.min.js")) &&
-                 urls.some((u) => u.includes("vendor/wllama/wllama"));
+      const urls = (await cache.keys()).map((r) => r.url);
+      appOk = urls.some((u) => u.endsWith("app.html")) && urls.some((u) => u.endsWith("maps-engine.js"));
+      engineOk = urls.some((u) => u.includes("vendor/wllama/index.min.js")) && urls.some((u) => u.includes("vendor/wllama/wllama"));
     }
   } catch {}
   state.appCached = appOk;
   state.engineCached = engineOk;
 
-  const pill = $("airplanePill");
-  const pillText = $("airplanePillText");
   const offlineNow = !navigator.onLine;
   const aiOk = state.cachedModelUrls.size > 0 || !!state.loadedModelId;
   const allReady = appOk && aiOk;
-  pill.classList.remove("ready", "offline");
-  if (allReady && offlineNow) {
-    pill.classList.add("offline");
-    pillText.textContent = "Airplane Mode ✓";
-  } else if (allReady) {
-    pill.classList.add("ready");
-    pillText.textContent = "Ready for Airplane Mode ✓";
-  } else if (state.loadingModelId) {
-    const pr = state.downloadProgress[state.loadingModelId];
-    pillText.textContent = "Preparing AI… " + (pr ? pr.pct : 0) + "%";
-  } else {
-    pillText.textContent = offlineNow ? "Setup incomplete" : (appOk ? "Preparing AI…" : "Caching…");
-  }
 
-  const appBadge = $("readyAppBadge");
-  const engBadge = $("readyEngineBadge");
-  const modBadge = $("readyModelBadge");
-  if (appBadge) {
-    appBadge.className = "badge " + (appOk ? "ok" : "warn");
-    appBadge.textContent = appOk ? "Ready for Airplane Mode ✓" : "Caching…";
-  }
-  if (engBadge) {
-    engBadge.className = "badge " + (engineOk ? "ok" : "warn");
-    engBadge.textContent = engineOk ? "Cached ✓" : "Caching…";
-  }
-  if (modBadge) {
-    if (aiOk) {
-      modBadge.className = "badge ok";
-      modBadge.textContent = "Built-in Offline AI: Ready ✓";
-    } else if (state.loadingModelId) {
-      const pr = state.downloadProgress[state.loadingModelId];
-      modBadge.className = "badge info";
-      modBadge.textContent = "Preparing… " + (pr ? pr.pct : 0) + "%";
+  // DEDUPLICATED: Show ONLY ONE status indicator at a time!
+  // While preparing or needing setup -> show slim #setupBar, HIDE #airplanePill.
+  // Once allReady -> HIDE #setupBar, show crisp #airplanePill in topbar!
+  const pill = $("airplanePill");
+  const pillText = $("airplanePillText");
+  const bar = $("setupBar");
+  const barTxt = $("setupText");
+  const fill = $("setupFill");
+
+  if (allReady) {
+    bar.classList.add("hidden");
+    pill.classList.remove("hidden", "ready", "offline");
+    if (offlineNow) {
+      pill.classList.add("offline");
+      pillText.textContent = "Airplane Mode ✓";
     } else {
-      modBadge.className = "badge warn";
-      modBadge.textContent = offlineNow ? "Connect once to finish setup" : "Preparing…";
+      pill.classList.add("ready");
+      pillText.textContent = "Airplane Ready ✓";
+    }
+  } else {
+    pill.classList.add("hidden");
+    bar.classList.remove("hidden");
+    if (state.loadingModelId) {
+      const pr = state.downloadProgress[state.loadingModelId];
+      const pct = pr ? pr.pct : 0;
+      bar.dataset.state = "preparing";
+      barTxt.textContent = "Preparing offline AI… " + pct + "% · keep open a few seconds";
+      fill.style.width = pct + "%";
+    } else if (offlineNow) {
+      bar.dataset.state = "need";
+      barTxt.textContent = "Connect once to finish setting up offline AI (Maps & Nav already work offline).";
+      fill.style.width = "0%";
+    } else {
+      bar.dataset.state = "preparing";
+      barTxt.textContent = "Preparing offline AI… · keep open a few seconds";
+      fill.style.width = aiOk ? "100%" : "2%";
     }
   }
-  updateAiBanner();
-}
 
-function refreshReadinessLight() {
-  const pillText = $("airplanePillText");
-  if (state.loadingModelId && !(state.cachedModelUrls.size > 0)) {
-    const pr = state.downloadProgress[state.loadingModelId];
-    pillText.textContent = "Preparing AI… " + (pr ? pr.pct : 0) + "%";
+  // Settings badges
+  const appBadge = $("readyAppBadge"), engBadge = $("readyEngineBadge"), modBadge = $("readyModelBadge");
+  if (appBadge) { appBadge.className = "badge " + (appOk ? "ok" : "warn"); appBadge.textContent = appOk ? "Ready ✓" : "Caching…"; }
+  if (engBadge) { engBadge.className = "badge " + (engineOk ? "ok" : "warn"); engBadge.textContent = engineOk ? "Cached ✓" : "Caching…"; }
+  if (modBadge) {
+    if (aiOk) { modBadge.className = "badge ok"; modBadge.textContent = "Built-in Offline AI: Ready ✓"; }
+    else if (state.loadingModelId) { modBadge.className = "badge info"; modBadge.textContent = "Preparing… " + ((state.downloadProgress[state.loadingModelId] || {}).pct || 0) + "%"; }
+    else { modBadge.className = "badge warn"; modBadge.textContent = offlineNow ? "Connect once to finish" : "Preparing…"; }
   }
 }
 
-function updateAiBanner() {
-  const bar = $("setupBar");
-  if (!bar) return;
-  const txt = $("setupText");
-  const fill = $("setupFill");
-  const aiOk = state.cachedModelUrls.size > 0 || !!state.loadedModelId;
-  const offlineNow = !navigator.onLine;
-  if (aiOk && state.appCached) {
-    bar.dataset.state = "ready";
-    txt.textContent = "Ready for Airplane Mode ✓";
-    fill.style.width = "100%";
-  } else if (aiOk) {
-    bar.dataset.state = "preparing";
-    txt.textContent = "Preparing offline AI… · keep open a few seconds";
-    fill.style.width = "100%";
-  } else if (state.loadingModelId) {
-    const pr = state.downloadProgress[state.loadingModelId];
-    const pct = pr ? pr.pct : 0;
-    bar.dataset.state = "preparing";
-    txt.textContent = "Preparing offline AI… " + pct + "% · keep open a few seconds";
-    fill.style.width = pct + "%";
-  } else if (offlineNow) {
-    bar.dataset.state = "need";
-    txt.textContent = "Connect once to finish setting up offline AI (Maps & Nav already work offline).";
-    fill.style.width = "0%";
-  } else if (state.autoSetupError) {
-    bar.dataset.state = "need";
-    txt.textContent = "Offline AI setup paused — will retry automatically. Maps & Nav work offline.";
-    fill.style.width = "0%";
-  } else {
-    bar.dataset.state = "preparing";
-    txt.textContent = "Preparing offline AI… · keep open a few seconds";
-    fill.style.width = "2%";
+function updateProgressBarLight(modelId) {
+  const pr = state.downloadProgress[modelId];
+  if (!pr) return;
+  const barTxt = $("setupText"), fill = $("setupFill");
+  if (barTxt && !$("setupBar").classList.contains("hidden")) {
+    barTxt.textContent = "Preparing offline AI… " + pr.pct + "% · keep open a few seconds";
   }
+  if (fill) fill.style.width = pr.pct + "%";
 }
 
-/* ---------- Zero-click automatic offline AI setup ---------- */
-const DEFAULT_MODEL_ID = "smollm2-360m";
-async function autoSetupOfflineAI() {
-  if (state.cachedModelUrls.size > 0 || state.loadedModelId || state.loadingModelId) { refreshReadiness(); return; }
-  if (!navigator.onLine) { refreshReadiness(); return; }
-  state.autoSetupError = false;
-  state.autoSetupRunning = true;
-  refreshReadiness();
-  await loadOrDownloadModel(DEFAULT_MODEL_ID, { silent: true });
-  state.autoSetupRunning = false;
-  if (!(state.cachedModelUrls.size > 0)) state.autoSetupError = true;
-  refreshReadiness();
-}
-
-/* ---------- Vendored Wllama Engine (Single-Thread + Safari Compat, Zero SharedArrayBuffer) ---------- */
+/* ---------- Vendored Wllama Engine (Single-Thread + Safari Compat) ---------- */
 async function ensureWllama() {
   if (state.wllama) return state.wllama;
-  if (!state.wllamaMod) {
-    state.wllamaMod = await import("./vendor/wllama/index.min.js");
-  }
+  if (!state.wllamaMod) state.wllamaMod = await import("./vendor/wllama/index.min.js");
   const { Wllama } = state.wllamaMod;
-  const wasmUrl = new URL("./vendor/wllama/wllama.wasm", location.href).href;
-  const compatWasmUrl = new URL("./vendor/wllama/wllama-compat.wasm", location.href).href;
   const w = new Wllama(
-    { default: wasmUrl },
+    { default: new URL("./vendor/wllama/wllama.wasm", location.href).href },
     { allowOffline: true, suppressNativeLog: true }
   );
-  w.setCompat({ wasm: compatWasmUrl });
+  w.setCompat({ wasm: new URL("./vendor/wllama/wllama-compat.wasm", location.href).href });
   state.wllama = w;
   return w;
+}
+
+async function autoSetupOfflineAI() {
+  if (state.cachedModelUrls.size > 0 || state.loadedModelId || state.loadingModelId || !navigator.onLine) {
+    refreshReadiness();
+    return;
+  }
+  state.autoSetupError = false;
+  await loadOrDownloadModel(DEFAULT_MODEL_ID, { silent: true });
+  if (!(state.cachedModelUrls.size > 0)) state.autoSetupError = true;
+  refreshReadiness();
 }
 
 async function refreshCachedModels() {
@@ -397,9 +633,7 @@ async function refreshCachedModels() {
     const w = await ensureWllama();
     const models = await w.modelManager.getModels({ includeInvalid: false });
     state.cachedModelUrls = new Set(models.map((m) => m.url));
-  } catch {
-    // keep current set
-  }
+  } catch {}
   renderModelCards();
   refreshReadiness();
   if (!state.autoSetupChecked) {
@@ -408,8 +642,7 @@ async function refreshCachedModels() {
   }
 }
 
-async function loadOrDownloadModel(modelId, opts) {
-  opts = opts || {};
+async function loadOrDownloadModel(modelId, opts = {}) {
   const model = OFFLINE_MODELS.find((m) => m.id === modelId);
   if (!model || state.loadingModelId) return;
   const isCached = state.cachedModelUrls.has(model.url);
@@ -418,32 +651,24 @@ async function loadOrDownloadModel(modelId, opts) {
     return;
   }
   state.loadingModelId = modelId;
-  state.downloadProgress[modelId] = { pct: isCached ? 100 : 2, text: isCached ? "Loading from device cache…" : "Starting download…" };
+  state.downloadProgress[modelId] = { pct: isCached ? 100 : 2, text: isCached ? "Loading from cache…" : "Starting…" };
   renderModelCards();
-  updateAiBanner();
+  refreshReadiness();
 
   try {
     const w = await ensureWllama();
-    if (w.isModelLoaded()) {
-      await w.exit();
-      state.loadedModelId = null;
-    }
+    if (w.isModelLoaded()) { await w.exit(); state.loadedModelId = null; }
     await w.loadModelFromUrl(model.url, {
-      useCache: true,
-      n_ctx: 2048,
-      n_threads: 1,
+      useCache: true, n_ctx: 2048, n_threads: 1,
       progressCallback: ({ loaded, total }) => {
         if (total > 0) {
-          const pct = Math.max((state.downloadProgress[modelId] || {}).pct || 0, Math.min(100, Math.round((loaded / total) * 100)));
-          const lMB = (loaded / 1048576).toFixed(0);
-          const tMB = (total / 1048576).toFixed(0);
-          state.downloadProgress[modelId] = { pct, text: lMB + " / " + tMB + " MB (" + pct + "%)" };
-          const fill = $("prog-" + modelId);
-          const lbl = $("progText-" + modelId);
-          if (fill) fill.style.width = pct + "%";
-          if (lbl) lbl.textContent = state.downloadProgress[modelId].text;
-          updateAiBanner();
-          refreshReadinessLight();
+          const prev = (state.downloadProgress[modelId] || {}).pct || 0;
+          const pct = Math.max(prev, Math.min(100, Math.round((loaded / total) * 100)));
+          state.downloadProgress[modelId] = { pct, text: Math.round(loaded / 1048576) + " / " + Math.round(total / 1048576) + " MB (" + pct + "%)" };
+          const f = $("prog-" + modelId), l = $("progText-" + modelId);
+          if (f) f.style.width = pct + "%";
+          if (l) l.textContent = state.downloadProgress[modelId].text;
+          updateProgressBarLight(modelId);
         }
       }
     });
@@ -453,7 +678,6 @@ async function loadOrDownloadModel(modelId, opts) {
     saveSettings();
     if (!opts.silent) toast(model.name + " ready for Airplane Mode ✓");
   } catch (err) {
-    if (!opts.silent) console.error("Model load failed:", err);
     if (!opts.silent) toast("Could not load model: " + (err && err.message ? err.message : "check connection"));
   } finally {
     state.loadingModelId = null;
@@ -469,19 +693,12 @@ async function deleteCachedModel(modelId) {
   if (!model) return;
   try {
     const w = await ensureWllama();
-    if (state.loadedModelId === modelId) {
-      await w.exit();
-      state.loadedModelId = null;
-    }
+    if (state.loadedModelId === modelId) { await w.exit(); state.loadedModelId = null; }
     const models = await w.modelManager.getModels({ includeInvalid: true });
-    for (const m of models) {
-      if (m.url === model.url) await m.remove();
-    }
+    for (const m of models) { if (m.url === model.url) await m.remove(); }
     state.cachedModelUrls.delete(model.url);
-    toast("Removed " + model.name + " from device");
-  } catch (e) {
-    toast("Could not remove model");
-  }
+    toast("Removed " + model.name);
+  } catch { toast("Could not remove model"); }
   renderModelCards();
   refreshReadiness();
   updateTopBar();
@@ -498,7 +715,7 @@ function renderModelCards() {
     const isLoading = state.loadingModelId === m.id;
     const prog = state.downloadProgress[m.id];
 
-    if (!isDefault && idx === 1) {
+    if (idx === 1) {
       const hd = document.createElement("div");
       hd.className = "upgrade-head";
       hd.textContent = "Optional: Upgrade AI Brain";
@@ -507,26 +724,14 @@ function renderModelCards() {
 
     const card = document.createElement("div");
     card.className = "model-card" + (isLoaded ? " active-model" : "");
-    let badgeHtml;
-    if (isDefault) {
-      badgeHtml = isCached || isLoaded
-        ? '<span class="badge ok">Built-in Offline AI: Ready ✓</span>'
-        : isLoading
-        ? '<span class="badge info">Preparing… ' + (prog ? prog.pct : 0) + '%</span>'
-        : '<span class="badge info">Sets up automatically</span>';
-    } else {
-      badgeHtml = isLoaded
-        ? '<span class="badge ok">Active · Offline ✓</span>'
-        : isCached
-        ? '<span class="badge ok">Cached for Airplane Mode ✓</span>'
-        : '<span class="badge info">' + m.sizeMB + ' MB</span>';
-    }
+    const badgeHtml = isDefault
+      ? (isCached || isLoaded ? '<span class="badge ok">Built-in Offline AI: Ready ✓</span>' : isLoading ? '<span class="badge info">Preparing… ' + (prog ? prog.pct : 0) + '%</span>' : '<span class="badge info">Sets up automatically</span>')
+      : (isLoaded ? '<span class="badge ok">Active ✓</span>' : isCached ? '<span class="badge ok">Cached ✓</span>' : '<span class="badge info">' + m.sizeMB + ' MB</span>');
 
     let btns = "";
     if (isDefault) {
       if (isCached && !isLoaded && !isLoading) btns = '<button type="button" class="secondary" data-action="load">Use Built-in AI</button>';
       else if (isLoaded) btns = '<button type="button" class="secondary" data-action="chat">Chat Now</button>';
-      else if (!isLoading && navigator.onLine) btns = '<button type="button" class="secondary" data-action="load">Retry Setup</button>';
     } else {
       btns = isLoaded
         ? '<button type="button" class="secondary" data-action="chat">Chat Now</button>'
@@ -541,43 +746,45 @@ function renderModelCards() {
 
     card.querySelectorAll("button[data-action]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const act = btn.dataset.action;
-        if (act === "load") loadOrDownloadModel(m.id);
-        else if (act === "del") deleteCachedModel(m.id);
-        else if (act === "chat") setView("chat");
+        if (btn.dataset.action === "load") loadOrDownloadModel(m.id);
+        else if (btn.dataset.action === "del") deleteCachedModel(m.id);
+        else if (btn.dataset.action === "chat") setView("chat");
       });
     });
     wrap.appendChild(card);
   });
 }
 
-/* ---------- Chat ---------- */
-function buildSystemPrompt(agent) {
+/* ---------- Chat & Cluster Execution ---------- */
+function buildSystemPrompt(agent, queryText) {
   let sys = agent.system || BUILTIN_AGENTS[0].system;
-  if (state.memory.length) {
-    sys += "\n\nPrivate facts the user saved on this device:\n" + state.memory.map((f) => "- " + f).join("\n");
+  const mems = recallMemories(queryText, 8);
+  if (mems.length) {
+    sys += "\n\nPrivate facts the user saved on this device:\n" + mems.map((f) => "- " + f).join("\n");
   }
   return sys;
 }
 
 function renderMessages() {
   const el = $("chatMessages");
-  const agent = getAgent(state.activeId);
-  if (!state.messages.length) {
+  const c = activeChat();
+  if (!c || !c.messages.length) {
+    const isCluster = c && c.targetType === "cluster";
+    const obj = isCluster ? getCluster(c.targetId) : getAgent(c ? c.targetId : "general");
+    const chips = isCluster
+      ? [["Launch plan", "Give me a concise 3-step launch plan for an offline mobile app."], ["Field brief", "Plan a 48-hour off-grid mountain trip from Colorado Springs."], ["Decision memo", "Compare building a native app vs. an offline-first PWA."], ["Quick audit", "What are the top 3 risks in an off-grid comms setup?"]]
+      : (obj.chips || BUILTIN_AGENTS[0].chips);
     el.innerHTML =
       '<div class="chat-empty">' +
-        '<div class="agent-avatar-lg">' + esc(agent.icon) + '</div>' +
-        '<h2>' + esc(agent.name) + '</h2>' +
-        '<p>' + esc(agent.desc) + '. Private, local, and zero cloud.</p>' +
+        '<div class="agent-avatar-lg">' + esc(obj.icon || "◉") + '</div>' +
+        '<h2>' + esc(obj.name) + '</h2>' +
+        '<p>' + esc(obj.desc) + (isCluster ? ' · Multi-Agent Cluster' : ' · Private & zero cloud') + '.</p>' +
         '<div class="starter-chips">' +
-          (agent.chips || BUILTIN_AGENTS[0].chips).map((c, i) =>
-            '<button type="button" class="chip" data-chip="' + i + '">' + esc(c[0]) + '</button>'
-          ).join("") +
+          chips.map((ch, i) => '<button type="button" class="chip" data-chip="' + i + '">' + esc(ch[0]) + '</button>').join("") +
         '</div>' +
       '</div>';
     el.querySelectorAll(".chip").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const chips = agent.chips || BUILTIN_AGENTS[0].chips;
         const text = chips[Number(btn.dataset.chip)][1];
         $("msgInput").value = text;
         $("msgInput").focus();
@@ -588,98 +795,60 @@ function renderMessages() {
   }
 
   el.innerHTML = "";
-  state.messages.forEach((m) => {
+  c.messages.forEach((m) => {
     const row = document.createElement("div");
-    row.className = "msg " + m.role;
+    row.className = "msg " + m.role + (m.isFinal ? " cluster-final" : "");
+    const label = m.role === "user" ? "You" : ((m.agentIcon ? m.agentIcon + " " : "") + (m.agentName || getAgent(c.targetId).name));
     row.innerHTML =
-      '<div class="msg-meta">' + (m.role === "user" ? "You" : esc(agent.name)) + '</div>' +
+      '<div class="msg-meta">' + esc(label) + '</div>' +
       '<div class="bubble">' + (m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : renderFormattedText(m.content || "…")) + '</div>';
     el.appendChild(row);
   });
   el.scrollTop = el.scrollHeight;
 }
 
-async function sendMessage() {
-  if (state.streaming) {
-    if (state.abortCtrl) state.abortCtrl.abort();
-    return;
-  }
-  const input = $("msgInput");
-  const text = input.value.trim();
-  if (!text) return;
-
-  const agent = getAgent(state.activeId);
+async function runModelTurn(messages, temp, outMsg, signal) {
   const useDesktop = state.settings.useDesktop && state.settings.desktopUrl;
-
-  if (!state.loadedModelId && !useDesktop) {
-    const cachedFirst = OFFLINE_MODELS.find((m) => state.cachedModelUrls.has(m.url));
-    if (cachedFirst) {
-      toast("Loading " + cachedFirst.name + " from offline cache…");
-      await loadOrDownloadModel(cachedFirst.id);
-      if (!state.loadedModelId) return;
-    } else {
-      if (state.loadingModelId) toast("Preparing offline AI… " + ((state.downloadProgress[state.loadingModelId] || {}).pct || 0) + "% · keep open a few seconds");
-      else if (!navigator.onLine) toast("Connect once to finish setting up offline AI (Maps & Nav already work offline).");
-      else { toast("Preparing offline AI…"); autoSetupOfflineAI(); }
-      return;
-    }
-  }
-
-  input.value = "";
-  input.style.height = "auto";
-  state.messages.push({ role: "user", content: text });
-  const assistantMsg = { role: "assistant", content: "" };
-  state.messages.push(assistantMsg);
-  saveHistory(state.activeId, state.messages);
-  renderMessages();
-
-  state.streaming = true;
-  state.abortCtrl = new AbortController();
-  const sendBtn = $("sendBtn");
-  sendBtn.textContent = "■";
-  sendBtn.classList.add("stop");
-
-  const payloadMsgs = [
-    { role: "system", content: buildSystemPrompt(agent) },
-    ...state.messages.slice(0, -1).slice(-12)
-  ];
-
-  try {
-    if (useDesktop) {
-      await streamDesktop(state.settings.desktopUrl, payloadMsgs, agent.temperature || 0.7, assistantMsg, state.abortCtrl.signal);
-    } else {
-      await streamWllama(payloadMsgs, agent.temperature || 0.7, assistantMsg, state.abortCtrl.signal);
-    }
-  } catch (err) {
-    if (err && err.name !== "AbortError") {
-      assistantMsg.content = assistantMsg.content || ("Error: " + (err.message || "Could not generate response."));
-    }
-  } finally {
-    state.streaming = false;
-    state.abortCtrl = null;
-    sendBtn.textContent = "↑";
-    sendBtn.classList.remove("stop");
-    saveHistory(state.activeId, state.messages);
-    renderMessages();
-  }
-}
-
-async function streamWllama(messages, temp, outMsg, signal) {
-  const w = await ensureWllama();
   const bubbles = $("chatMessages").querySelectorAll(".msg.assistant .bubble");
   const lastBubble = bubbles[bubbles.length - 1];
+
+  if (useDesktop) {
+    const url = state.settings.desktopUrl.replace(/\/+$/, "") + "/v1/chat/completions";
+    const res = await fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages, temperature: temp, stream: true }), signal
+    });
+    if (!res.ok) throw new Error("Desktop returned HTTP " + res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop() || "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const raw = line.slice(5).trim();
+        if (raw === "[DONE]") return;
+        try {
+          const j = JSON.parse(raw);
+          const d = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+          if (d) { outMsg.content += d; if (lastBubble) { lastBubble.innerHTML = renderFormattedText(outMsg.content); $("chatMessages").scrollTop = $("chatMessages").scrollHeight; } }
+        } catch {}
+      }
+    }
+    return;
+  }
+
+  const w = await ensureWllama();
   const stream = await w.createChatCompletion({
-    messages,
-    stream: true,
-    nPredict: 384,
-    sampling: { temp, top_p: 0.9 },
-    signal
+    messages, stream: true, nPredict: 256, sampling: { temp, top_p: 0.9 }, signal
   });
   for await (const chunk of stream) {
     if (signal.aborted) break;
-    const delta = chunk && chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content;
-    if (delta) {
-      outMsg.content += delta;
+    const d = chunk && chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content;
+    if (d) {
+      outMsg.content += d;
       if (lastBubble) {
         lastBubble.innerHTML = renderFormattedText(outMsg.content);
         $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
@@ -688,93 +857,209 @@ async function streamWllama(messages, temp, outMsg, signal) {
   }
 }
 
-async function streamDesktop(baseUrl, messages, temp, outMsg, signal) {
-  const url = baseUrl.replace(/\/+$/, "") + "/v1/chat/completions";
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, temperature: temp, stream: true }),
-    signal
-  });
-  if (!res.ok) throw new Error("Desktop returned HTTP " + res.status);
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  const bubbles = $("chatMessages").querySelectorAll(".msg.assistant .bubble");
-  const lastBubble = bubbles[bubbles.length - 1];
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() || "";
-    for (const line of lines) {
-      if (!line.startsWith("data:")) continue;
-      const raw = line.slice(5).trim();
-      if (raw === "[DONE]") return;
-      try {
-        const j = JSON.parse(raw);
-        const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
-        if (delta) {
-          outMsg.content += delta;
-          if (lastBubble) {
-            lastBubble.innerHTML = renderFormattedText(outMsg.content);
-            $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
-          }
-        }
-      } catch {}
+async function sendMessage() {
+  if (state.streaming) { if (state.abortCtrl) state.abortCtrl.abort(); return; }
+  const input = $("msgInput");
+  const text = input.value.trim();
+  if (!text) return;
+
+  const useDesktop = state.settings.useDesktop && state.settings.desktopUrl;
+  if (!state.loadedModelId && !useDesktop) {
+    const cachedFirst = OFFLINE_MODELS.find((m) => state.cachedModelUrls.has(m.url));
+    if (cachedFirst) {
+      await loadOrDownloadModel(cachedFirst.id, { silent: true });
+      if (!state.loadedModelId) return;
+    } else {
+      if (state.loadingModelId) toast("Preparing offline AI… " + ((state.downloadProgress[state.loadingModelId] || {}).pct || 0) + "%");
+      else if (!navigator.onLine) toast("Connect once to finish setting up offline AI.");
+      else { toast("Preparing offline AI…"); autoSetupOfflineAI(); }
+      return;
     }
+  }
+
+  let c = activeChat();
+  if (!c) c = await createNewChat("agent", "general");
+  if (!c.messages.length && (c.title === "New Chat" || c.title === getCluster(c.targetId).name)) {
+    c.title = text.replace(/\s+/g, " ").slice(0, 42);
+  }
+  input.value = ""; input.style.height = "auto";
+  c.messages.push({ role: "user", content: text, ts: Date.now() });
+  c.updatedAt = Date.now();
+  await idbPut("chats", c);
+  autoExtractMemories(text);
+  renderChatList();
+  updateTopBar();
+
+  state.streaming = true;
+  state.abortCtrl = new AbortController();
+  const sendBtn = $("sendBtn");
+  sendBtn.textContent = "■"; sendBtn.classList.add("stop");
+
+  try {
+    if (c.targetType === "cluster") {
+      const cl = getCluster(c.targetId);
+      const memberOutputs = [];
+      for (const mId of cl.members) {
+        if (state.abortCtrl.signal.aborted) break;
+        const ag = getAgent(mId);
+        const msgObj = { role: "assistant", content: "", agentName: ag.name, agentIcon: ag.icon, ts: Date.now() };
+        c.messages.push(msgObj);
+        renderMessages();
+        const priorContext = memberOutputs.length && cl.mode === "sequential"
+          ? "\n\nPrior cluster teammates said:\n" + memberOutputs.map((o) => o.name + ": " + o.text).join("\n")
+          : "";
+        await runModelTurn([
+          { role: "system", content: buildSystemPrompt(ag, text) + " Keep your contribution concise (3-5 bullet points)." },
+          { role: "user", content: text + priorContext }
+        ], ag.temperature || 0.5, msgObj, state.abortCtrl.signal);
+        memberOutputs.push({ name: ag.name, text: msgObj.content });
+        c.updatedAt = Date.now();
+        await idbPut("chats", c);
+      }
+      if (!state.abortCtrl.signal.aborted && memberOutputs.length > 1) {
+        const synObj = { role: "assistant", content: "", agentName: cl.name + " · Synthesis", agentIcon: cl.icon, isFinal: true, ts: Date.now() };
+        c.messages.push(synObj);
+        renderMessages();
+        await runModelTurn([
+          { role: "system", content: "You are the Blackout Cluster Synthesizer. Combine the team's inputs into one crisp, actionable final recommendation." },
+          { role: "user", content: "User prompt: " + text + "\n\nTeam responses:\n" + memberOutputs.map((o) => o.name + ": " + o.text).join("\n\n") }
+        ], 0.4, synObj, state.abortCtrl.signal);
+      }
+    } else {
+      const ag = getAgent(c.targetId);
+      const msgObj = { role: "assistant", content: "", agentName: ag.name, agentIcon: ag.icon, ts: Date.now() };
+      c.messages.push(msgObj);
+      renderMessages();
+      const history = c.messages.slice(0, -1).slice(-10).map((m) => ({ role: m.role, content: m.content }));
+      await runModelTurn([{ role: "system", content: buildSystemPrompt(ag, text) }, ...history], ag.temperature || 0.7, msgObj, state.abortCtrl.signal);
+    }
+  } catch (err) {
+    if (err && err.name !== "AbortError") {
+      const last = c.messages[c.messages.length - 1];
+      if (last && last.role === "assistant" && !last.content) last.content = "Error: " + (err.message || "Could not generate response.");
+    }
+  } finally {
+    state.streaming = false; state.abortCtrl = null;
+    sendBtn.textContent = "↑"; sendBtn.classList.remove("stop");
+    c.updatedAt = Date.now();
+    await idbPut("chats", c);
+    renderChatList();
+    renderMessages();
   }
 }
 
-/* ---------- Agents ---------- */
-function switchAgent(id) {
-  state.activeId = id;
-  LS.set("blackout.activeAgent.v1", id);
-  state.messages = loadHistory(id);
-  renderAgents();
-  renderMessages();
+/* ---------- Agents & Clusters UI ---------- */
+function setAgentsSegment(seg) {
+  state.agentsSeg = seg;
+  $("segAgentsBtn").classList.toggle("active", seg === "agents");
+  $("segClustersBtn").classList.toggle("active", seg === "clusters");
+  $("agentsSubView").classList.toggle("hidden", seg !== "agents");
+  $("clustersSubView").classList.toggle("hidden", seg !== "clusters");
   updateTopBar();
 }
 
 function renderAgents() {
   const list = $("agentList");
   if (!list) return;
+  const c = activeChat();
   list.innerHTML = "";
   allAgents().forEach((a) => {
+    const isAct = c && c.targetType === "agent" && c.targetId === a.id;
     const card = document.createElement("div");
-    card.className = "agent-card" + (a.id === state.activeId ? " active" : "");
+    card.className = "agent-card" + (isAct ? " active" : "");
     card.innerHTML =
       '<div class="agent-ico">' + esc(a.icon || "✦") + '</div>' +
       '<div class="agent-body"><strong>' + esc(a.name) + '</strong><span>' + esc(a.desc || "") + '</span></div>' +
       '<div class="agent-actions">' +
         '<button type="button" class="secondary" data-act="edit">Edit</button>' +
         '<button type="button" class="secondary" data-act="export" title="Export JSON">↗</button>' +
-        (!a.builtin ? '<button type="button" class="danger" data-act="del" title="Delete">✕</button>' : '') +
+        (!a.builtin ? '<button type="button" class="danger" data-act="del">✕</button>' : '') +
       '</div>';
-
-    card.addEventListener("click", (e) => {
+    card.addEventListener("click", async (e) => {
       if (e.target.closest("button")) return;
-      switchAgent(a.id);
+      await createNewChat("agent", a.id);
       setView("chat");
     });
     card.querySelectorAll("button[data-act]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const act = btn.dataset.act;
-        if (act === "edit") openAgentEditor(a);
-        else if (act === "export") exportAgent(a);
-        else if (act === "del") {
+        if (btn.dataset.act === "edit") openAgentEditor(a);
+        else if (btn.dataset.act === "export") exportAgent(a);
+        else if (btn.dataset.act === "del") {
           state.customAgents = state.customAgents.filter((x) => x.id !== a.id);
           LS.set(AGENTS_KEY, state.customAgents);
-          if (state.activeId === a.id) switchAgent("general");
-          else renderAgents();
-          toast("Deleted agent");
+          renderAgents(); toast("Deleted agent");
         }
       });
     });
     list.appendChild(card);
   });
+}
+
+function renderClusters() {
+  const list = $("clusterList");
+  if (!list) return;
+  const c = activeChat();
+  list.innerHTML = "";
+  allClusters().forEach((cl) => {
+    const isAct = c && c.targetType === "cluster" && c.targetId === cl.id;
+    const card = document.createElement("div");
+    card.className = "agent-card" + (isAct ? " active" : "");
+    const pills = cl.members.map((id) => { const a = getAgent(id); return '<span class="cluster-pill">' + esc(a.icon + " " + a.name) + '</span>'; }).join("");
+    card.innerHTML =
+      '<div class="agent-ico">' + esc(cl.icon || "⚡") + '</div>' +
+      '<div class="agent-body"><strong>' + esc(cl.name) + '</strong><span>' + esc(cl.desc || "") + '</span><div class="cluster-pills">' + pills + '</div></div>' +
+      (!cl.builtin ? '<div class="agent-actions"><button type="button" class="danger" data-act="del">✕</button></div>' : '');
+    card.addEventListener("click", async (e) => {
+      if (e.target.closest("button[data-act='del']")) {
+        e.stopPropagation();
+        state.customClusters = state.customClusters.filter((x) => x.id !== cl.id);
+        LS.set(CLUSTERS_KEY, state.customClusters);
+        renderClusters(); toast("Deleted cluster");
+        return;
+      }
+      await createNewChat("cluster", cl.id, cl.name);
+      setView("chat");
+      toast("Started " + cl.name + " cluster chat");
+    });
+    list.appendChild(card);
+  });
+}
+
+function openClusterBuilder() {
+  $("clusterIconInput").value = "⚡";
+  $("clusterNameInput").value = "";
+  $("clusterDescInput").value = "";
+  $("clusterModeInput").value = "sequential";
+  const box = $("clusterMemberChecks");
+  box.innerHTML = "";
+  allAgents().forEach((a, i) => {
+    const lbl = document.createElement("label");
+    lbl.className = "member-check";
+    lbl.innerHTML = '<input type="checkbox" value="' + esc(a.id) + '" ' + (i < 2 ? "checked" : "") + '><span>' + esc(a.icon + " " + a.name) + '</span>';
+    box.appendChild(lbl);
+  });
+  openModal("clusterModal");
+}
+
+async function saveClusterModal() {
+  const name = $("clusterNameInput").value.trim();
+  const members = Array.from($("clusterMemberChecks").querySelectorAll("input:checked")).map((i) => i.value);
+  if (!name) { toast("Give the cluster a name."); return; }
+  if (members.length < 2) { toast("Pick at least 2 member agents."); return; }
+  const cl = {
+    id: "cluster-" + Date.now().toString(36),
+    icon: $("clusterIconInput").value.trim() || "⚡",
+    name,
+    desc: $("clusterDescInput").value.trim() || "Custom multi-agent cluster",
+    mode: $("clusterModeInput").value,
+    members
+  };
+  state.customClusters.unshift(cl);
+  LS.set(CLUSTERS_KEY, state.customClusters);
+  closeModal("clusterModal");
+  renderClusters();
+  toast("Created cluster: " + name);
 }
 
 function openAgentEditor(a) {
@@ -786,209 +1071,279 @@ function openAgentEditor(a) {
   $("agentSystemInput").value = a ? (a.system || "") : "";
   openModal("agentModal");
 }
-
 function saveAgentModal() {
   const name = $("agentNameInput").value.trim();
   if (!name) { toast("Give the agent a name."); return; }
   const id = state.editingAgentId || ("custom-" + Date.now().toString(36));
-  const data = {
-    id,
-    icon: $("agentIconInput").value.trim() || "✦",
-    name,
-    desc: $("agentDescInput").value.trim() || "Custom offline agent",
-    system: $("agentSystemInput").value.trim() || "You are a helpful offline AI assistant.",
-    temperature: 0.6
-  };
+  const data = { id, icon: $("agentIconInput").value.trim() || "✦", name, desc: $("agentDescInput").value.trim() || "Custom agent", system: $("agentSystemInput").value.trim() || "You are a helpful offline AI.", temperature: 0.6 };
   const idx = state.customAgents.findIndex((x) => x.id === id);
-  if (idx >= 0) state.customAgents[idx] = data;
-  else state.customAgents.push(data);
+  if (idx >= 0) state.customAgents[idx] = data; else state.customAgents.push(data);
   LS.set(AGENTS_KEY, state.customAgents);
-  closeModal("agentModal");
-  switchAgent(id);
-  toast("Saved " + name);
+  closeModal("agentModal"); renderAgents(); toast("Saved " + name);
 }
-
 function exportAgent(a) {
-  const payload = JSON.stringify({
-    schema: "blackout.agent.v1",
-    id: a.id, icon: a.icon, name: a.name, desc: a.desc, system: a.system, temperature: a.temperature || 0.7
-  }, null, 2);
-  const blob = new Blob([payload], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ schema: "blackout.agent.v1", id: a.id, icon: a.icon, name: a.name, desc: a.desc, system: a.system, temperature: a.temperature || 0.7 }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.href = url;
-  link.download = (a.name || "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".blackout-agent.json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast("Exported " + a.name);
+  link.href = url; link.download = (a.name || "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".blackout-agent.json";
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast("Exported " + a.name);
 }
 
-/* ---------- Memory ---------- */
-function renderMemory() {
-  const list = $("memList");
-  if (!list) return;
-  if (!state.memory.length) {
-    list.innerHTML = '<div class="note" style="text-align:center;padding:12px">No saved facts yet. Add one above to personalize every offline chat.</div>';
+/* ---------- Offline Comms & Location Sharing ---------- */
+function formatCoordCard(pt) {
+  const p = pt || state.lastCoord;
+  const callsign = ($("callsignInput") && $("callsignInput").value.trim()) || state.settings.callsign || "NOMAD-1";
+  const near = window.BlackoutMaps ? window.BlackoutMaps.nearestCity(p.lat, p.lon) : null;
+  const ts = new Date(p.ts || Date.now()).toLocaleString();
+  const lines = [
+    "BLACKOUT OFFLINE PIN · " + callsign,
+    "GPS: " + p.lat.toFixed(5) + ", " + p.lon.toFixed(5),
+    "ALT: " + (p.alt != null ? Math.round(p.alt) + " m" : "N/A"),
+    "TIME: " + ts
+  ];
+  if (near) lines.push("REF: " + near.mi.toFixed(1) + " mi " + near.dir + " (" + near.bearing + "°) of " + near.place.name);
+  return lines.join("\n");
+}
+function renderCoordCard(pt) {
+  if (pt) state.lastCoord = Object.assign({ alt: null, ts: Date.now() }, pt);
+  else if (window.BlackoutMaps && window.BlackoutMaps.state.gps) state.lastCoord = Object.assign({ alt: null, ts: Date.now() }, window.BlackoutMaps.state.gps);
+  const box = $("coordCardBox");
+  if (box) box.textContent = formatCoordCard(state.lastCoord);
+}
+
+function renderCommsFeed() {
+  const feed = $("commsFeed");
+  if (!feed) return;
+  if (!state.commsMessages.length) {
+    feed.innerHTML = '<div class="note">' + (state.commsConnected ? "Connected to LAN Hub. Send a message or broadcast your pin." : "Not connected to a LAN hub. Use the Offline GPS Coord Card above in Airplane Mode, or connect on local Wi-Fi/hotspot.") + '</div>';
     return;
   }
-  list.innerHTML = "";
-  state.memory.forEach((fact, idx) => {
-    const item = document.createElement("div");
-    item.className = "mem-item";
-    item.innerHTML = '<span>' + esc(fact) + '</span><button type="button" aria-label="Remove">✕</button>';
-    item.querySelector("button").addEventListener("click", () => {
-      state.memory.splice(idx, 1);
-      LS.set(MEM_KEY, state.memory);
-      renderMemory();
-      updateTopBar();
-    });
-    list.appendChild(item);
-  });
+  feed.innerHTML = state.commsMessages.map((m) =>
+    '<div class="comms-msg"><b>' + esc(m.callsign || "NODE") + '</b><small>' + esc(m.time || "") + '</small><div>' + esc(m.text) + '</div></div>'
+  ).join("");
+  feed.scrollTop = feed.scrollHeight;
+}
+
+async function pollCommsHub() {
+  if (!state.commsConnected || !state.settings.commsHubUrl) return;
+  const base = state.settings.commsHubUrl.replace(/\/+$/, "");
+  try {
+    const [mRes, pRes] = await Promise.all([
+      fetch(base + "/api/comms/messages", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch(base + "/api/comms/pins", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null)
+    ]);
+    if (mRes && Array.isArray(mRes.messages)) { state.commsMessages = mRes.messages.slice(-50); renderCommsFeed(); }
+    if (pRes && Array.isArray(pRes.pins) && window.BlackoutMaps) { window.BlackoutMaps.setTeammates(pRes.pins); }
+  } catch {}
 }
 
 /* ---------- Host Bridge for Maps ---------- */
 window.BlackoutHost = {
-  toast,
-  openModal,
-  closeModal,
-  askNavigator(promptText) {
-    switchAgent("navigator");
+  toast, openModal, closeModal,
+  async askNavigator(promptText) {
+    await createNewChat("agent", "navigator", "Route Guidance");
     setView("chat");
     $("msgInput").value = promptText || "";
     $("msgInput").focus();
     toast("Route handed off to Navigator Agent");
+  },
+  sharePin(pt) {
+    renderCoordCard(pt);
+    setView("comms");
+    toast("Pin loaded in Offline Comms");
   }
 };
 
 /* ---------- Init ---------- */
-function init() {
-  state.messages = loadHistory(state.activeId);
+async function init() {
+  // Load IndexedDB chats & memories
+  state.chats = (await idbGetAll("chats")).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  state.memories = (await idbGetAll("memories")).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-  // Bottom nav
-  document.querySelectorAll(".nav-tab").forEach((tab) => {
-    tab.addEventListener("click", () => setView(tab.dataset.view));
-  });
-  $("airplanePill").addEventListener("click", () => setView("settings"));
+  const savedActive = LS.get("blackout.activeChatId.v3", null);
+  if (savedActive && state.chats.some((c) => c.id === savedActive)) state.activeChatId = savedActive;
+  else if (state.chats.length) state.activeChatId = state.chats[0].id;
+  else await createNewChat("agent", "general");
+
+  // Nav & Drawer
+  document.querySelectorAll(".nav-tab").forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));
+  $("drawerBtn").addEventListener("click", openDrawer);
+  $("drawerBackdrop").addEventListener("click", closeDrawer);
+  $("drawerCloseBtn").addEventListener("click", closeDrawer);
   $("newChatBtn").addEventListener("click", () => {
-    state.messages = [];
-    saveHistory(state.activeId, []);
-    renderMessages();
+    const c = activeChat();
+    createNewChat(c ? c.targetType : "agent", c ? c.targetId : "general");
     toast("Started new chat");
   });
+  $("drawerNewChatBtn").addEventListener("click", () => { createNewChat("agent", "general"); closeDrawer(); });
+  $("chatSearchInput").addEventListener("input", renderChatList);
+  $("drawerMemoryBtn").addEventListener("click", () => {
+    closeDrawer(); setView("settings");
+    setTimeout(() => { const el = $("memorySection"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 60);
+  });
+  $("airplanePill").addEventListener("click", () => setView("settings"));
 
   // Chat composer
   $("sendBtn").addEventListener("click", sendMessage);
-  $("msgInput").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
-  });
-  $("msgInput").addEventListener("input", function () {
-    this.style.height = "auto";
-    this.style.height = Math.min(120, this.scrollHeight) + "px";
-  });
+  $("msgInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+  $("msgInput").addEventListener("input", function () { this.style.height = "auto"; this.style.height = Math.min(120, this.scrollHeight) + "px"; });
 
-  // Agents
+  // Agents & Clusters
+  $("segAgentsBtn").addEventListener("click", () => setAgentsSegment("agents"));
+  $("segClustersBtn").addEventListener("click", () => setAgentsSegment("clusters"));
   $("newAgentBtn").addEventListener("click", () => openAgentEditor(null));
   $("agentCancelBtn").addEventListener("click", () => closeModal("agentModal"));
   $("agentSaveBtn").addEventListener("click", saveAgentModal);
+  $("newClusterBtn").addEventListener("click", openClusterBuilder);
+  $("clusterCancelBtn").addEventListener("click", () => closeModal("clusterModal"));
+  $("clusterSaveBtn").addEventListener("click", saveClusterModal);
   $("importAgentBtn").addEventListener("click", () => $("importAgentFile").click());
   $("importAgentFile").addEventListener("change", (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
+    const file = e.target.files && e.target.files[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const obj = JSON.parse(String(reader.result));
-        if (!obj.name) throw new Error("Missing name");
-        const id = "import-" + Date.now().toString(36);
-        state.customAgents.push({
-          id, icon: obj.icon || "✦", name: obj.name,
-          desc: obj.desc || "Imported agent", system: obj.system || "", temperature: obj.temperature || 0.7
-        });
-        LS.set(AGENTS_KEY, state.customAgents);
-        renderAgents();
-        toast("Imported " + obj.name);
-      } catch { toast("Invalid .blackout-agent.json file"); }
+        if (!obj.name) throw new Error();
+        state.customAgents.push({ id: "import-" + Date.now().toString(36), icon: obj.icon || "✦", name: obj.name, desc: obj.desc || "Imported", system: obj.system || "", temperature: obj.temperature || 0.7 });
+        LS.set(AGENTS_KEY, state.customAgents); renderAgents(); toast("Imported " + obj.name);
+      } catch { toast("Invalid .blackout-agent.json"); }
     };
-    reader.readAsText(file);
-    e.target.value = "";
+    reader.readAsText(file); e.target.value = "";
   });
 
-  // Memory
-  const addFact = () => {
-    const v = $("memInput").value.trim();
-    if (!v) return;
-    state.memory.unshift(v);
-    LS.set(MEM_KEY, state.memory);
-    $("memInput").value = "";
-    renderMemory();
-    updateTopBar();
-    toast("Saved to local memory");
+  // Memory Vault
+  $("memSearchInput").addEventListener("input", renderMemory);
+  const saveManualMem = async () => {
+    const v = $("memInput").value.trim(); if (!v) return;
+    await addMemory(v, "manual"); $("memInput").value = ""; toast("Saved to Memory Vault");
   };
-  $("addMemBtn").addEventListener("click", addFact);
-  $("memInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addFact(); });
-  $("clearMemBtn").addEventListener("click", () => {
-    state.memory = [];
-    LS.set(MEM_KEY, []);
-    renderMemory();
-    updateTopBar();
-    toast("Cleared local memory");
+  $("addMemBtn").addEventListener("click", saveManualMem);
+  $("memInput").addEventListener("keydown", (e) => { if (e.key === "Enter") saveManualMem(); });
+  $("clearMemBtn").addEventListener("click", async () => { state.memories = []; await idbClear("memories"); renderMemory(); toast("Cleared Memory Vault"); });
+  $("exportMemBtn").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ schema: "blackout.memories.v3", memories: state.memories }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a");
+    a.href = url; a.download = "blackout-memory-backup.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000); toast("Exported memories");
+  });
+  $("importMemBtn").addEventListener("click", () => $("importMemFile").click());
+  $("importMemFile").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const obj = JSON.parse(String(reader.result));
+        const arr = Array.isArray(obj) ? obj : (obj.memories || []);
+        for (const m of arr) { if (m && (m.text || typeof m === "string")) await addMemory(typeof m === "string" ? m : m.text, "manual"); }
+        toast("Imported memories");
+      } catch { toast("Invalid memory JSON"); }
+    };
+    reader.readAsText(file); e.target.value = "";
   });
 
-  // Desktop LAN settings
+  // Comms
+  $("callsignInput").value = state.settings.callsign || "NOMAD-1";
+  $("callsignInput").addEventListener("change", (e) => { state.settings.callsign = e.target.value.trim() || "NOMAD-1"; saveSettings(); renderCoordCard(); });
+  $("commsHubUrl").value = state.settings.commsHubUrl || state.settings.desktopUrl || "";
+  $("refreshCoordBtn").addEventListener("click", () => {
+    if (window.BlackoutMaps) window.BlackoutMaps.locateMe();
+    setTimeout(() => renderCoordCard(), 800);
+  });
+  $("copyCoordBtn").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(formatCoordCard()); toast("Copied GPS Coord Card ✓"); }
+    catch { toast("Coord Card ready to copy"); }
+  });
+  $("pinOnMapBtn").addEventListener("click", () => { setView("maps"); if (window.BlackoutMaps) window.BlackoutMaps.locateMe(); });
+  $("commsConnectBtn").addEventListener("click", async () => {
+    if (state.commsConnected) {
+      state.commsConnected = false; clearInterval(state.commsPollTimer);
+      $("commsConnectBtn").textContent = "Connect"; $("commsModeBadge").textContent = "Airplane Mode Ready";
+      renderCommsFeed(); updateTopBar(); return;
+    }
+    const url = $("commsHubUrl").value.trim().replace(/\/+$/, "");
+    if (!url) { toast("Enter your Desktop Blackout v3 LAN URL first."); return; }
+    state.settings.commsHubUrl = url; saveSettings();
+    try {
+      const r = await fetch(url + "/api/comms/messages", { cache: "no-store" });
+      if (!r.ok) throw new Error();
+      state.commsConnected = true;
+      $("commsConnectBtn").textContent = "Disconnect"; $("commsModeBadge").textContent = "LAN Hub Connected ✓";
+      pollCommsHub(); state.commsPollTimer = setInterval(pollCommsHub, 3000);
+      toast("Connected to LAN Team Hub ✓"); updateTopBar();
+    } catch { toast("Could not reach LAN Hub — Airplane-Mode Coord Card still works offline."); }
+  });
+  $("commsSendBtn").addEventListener("click", async () => {
+    const txt = $("commsMsgInput").value.trim(); if (!txt) return;
+    const cs = state.settings.callsign || "NOMAD-1";
+    $("commsMsgInput").value = "";
+    const msg = { callsign: cs, text: txt, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
+    state.commsMessages.push(msg); renderCommsFeed();
+    if (state.commsConnected && state.settings.commsHubUrl) {
+      fetch(state.settings.commsHubUrl.replace(/\/+$/, "") + "/api/comms/messages", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(msg)
+      }).catch(() => {});
+    }
+  });
+  $("broadcastPinBtn").addEventListener("click", async () => {
+    const pin = { callsign: state.settings.callsign || "NOMAD-1", lat: state.lastCoord.lat, lon: state.lastCoord.lon, ts: Date.now() };
+    if (window.BlackoutMaps) window.BlackoutMaps.setTeammates([pin]);
+    if (state.commsConnected && state.settings.commsHubUrl) {
+      fetch(state.settings.commsHubUrl.replace(/\/+$/, "") + "/api/comms/pins", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pin)
+      }).catch(() => {});
+      toast("Broadcasted GPS pin to LAN Hub ✓");
+    } else {
+      toast("Pinned locally on Tesla Map (connect LAN Hub to broadcast)");
+    }
+  });
+  $("pttBtn").addEventListener("pointerdown", () => { $("pttBtn").classList.add("tx"); $("pttBtn").textContent = "🔴 Transmitting PTT…"; });
+  $("pttBtn").addEventListener("pointerup", () => { $("pttBtn").classList.remove("tx"); $("pttBtn").textContent = "🎙 Hold to Talk (PTT)"; toast(state.commsConnected ? "PTT burst sent" : "Connect LAN Hub for live PTT voice"); });
+
+  // Desktop LAN AI settings
   $("desktopUrlInput").value = state.settings.desktopUrl || "";
   $("useDesktopToggle").checked = !!state.settings.useDesktop;
-  $("desktopUrlInput").addEventListener("change", (e) => {
-    state.settings.desktopUrl = e.target.value.trim();
-    saveSettings();
-    updateAiBanner();
-  });
-  $("useDesktopToggle").addEventListener("change", (e) => {
-    state.settings.useDesktop = e.target.checked;
-    saveSettings();
-    updateAiBanner();
-    updateTopBar();
-  });
+  $("desktopUrlInput").addEventListener("change", (e) => { state.settings.desktopUrl = e.target.value.trim(); saveSettings(); });
+  $("useDesktopToggle").addEventListener("change", (e) => { state.settings.useDesktop = e.target.checked; saveSettings(); updateTopBar(); });
   $("testDesktopBtn").addEventListener("click", async () => {
     const url = $("desktopUrlInput").value.trim().replace(/\/+$/, "");
     if (!url) { $("desktopStatus").textContent = "Enter your desktop Blackout URL first."; return; }
-    state.settings.desktopUrl = url;
-    saveSettings();
-    $("desktopStatus").textContent = "Testing " + url + "…";
+    state.settings.desktopUrl = url; saveSettings();
     try {
       const r = await fetch(url + "/v1/models", { cache: "no-store" });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      $("desktopStatus").textContent = "Connected to Desktop Blackout ✓";
-      toast("Connected to Desktop Blackout ✓");
-    } catch {
-      $("desktopStatus").textContent = "Could not reach desktop. Make sure both devices are on the same Wi-Fi and ./run.sh --lan is running.";
-    }
+      if (!r.ok) throw new Error();
+      $("desktopStatus").textContent = "Connected to Desktop Blackout ✓"; toast("Connected ✓");
+    } catch { $("desktopStatus").textContent = "Could not reach desktop. Check Wi-Fi and ./run.sh --lan."; }
+  });
+  $("resetAppBtn").addEventListener("click", async () => {
+    localStorage.clear(); await idbClear("chats"); await idbClear("memories");
+    toast("Local data cleared — reloading…"); setTimeout(() => location.reload(), 500);
   });
 
-  $("resetAppBtn").addEventListener("click", () => {
-    localStorage.clear();
-    toast("Local data cleared — reloading…");
-    setTimeout(() => location.reload(), 600);
-  });
-
-  // Network status listeners
   window.addEventListener("online", () => { refreshReadiness(); if (state.autoSetupChecked) autoSetupOfflineAI(); });
   window.addEventListener("offline", refreshReadiness);
 
-  // Init Maps & UI
   if (window.BlackoutMaps) window.BlackoutMaps.init();
+  renderChatList();
   renderAgents();
+  renderClusters();
   renderMessages();
   renderMemory();
   renderModelCards();
+  renderCoordCard();
   updateTopBar();
   registerSW();
   refreshCachedModels();
 
   if (location.hash === "#maps") setView("maps");
   else if (location.hash === "#settings") setView("settings");
+  else if (location.hash === "#comms") setView("comms");
 
-  // Expose minimal debug hooks for automated verification
-  window.BlackoutApp = { setView, switchAgent, state, refreshReadiness, ensureWllama, loadOrDownloadModel, OFFLINE_MODELS };
+  window.BlackoutApp = {
+    setView, setAgentsSegment, state, createNewChat, selectChat, togglePinChat,
+    addMemory, recallMemories, refreshReadiness, ensureWllama, loadOrDownloadModel,
+    openDrawer, closeDrawer, OFFLINE_MODELS
+  };
 }
 
 document.addEventListener("DOMContentLoaded", init);

@@ -380,3 +380,5 @@ summary{min-height:44px;display:flex;align-items:center}
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .footer a { color: #94a3b8; text-decoration: none; }
 .footer a:hover { color: #fff; }
+
+#start, #panel-phone, #features, #models, #trust { scroll-margin-top: 84px; }

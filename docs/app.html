@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Blackout — Offline AI &amp; Maps</title>
-<meta name="description" content="Blackout standalone mobile app: offline AI, 6 agents, persistent memory, and 100-place vector maps &amp; navigation.">
+<title>Blackout — Offline AI, Clusters &amp; Maps</title>
+<meta name="description" content="Blackout v3 standalone mobile app: multi-chat offline AI, Agent Clusters, IndexedDB Memory, Tesla-style offline maps, and offline Comms.">
 <meta name="theme-color" content="#05070b">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="./manifest.json">
@@ -19,27 +19,28 @@
 <div class="app-shell">
   <!-- Top Bar -->
   <header class="topbar">
-    <div class="brand-row">
+    <div class="topbar-left">
+      <button type="button" class="icon-btn" id="drawerBtn" title="Chats" aria-label="Open chats">☰</button>
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
         <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.8"/>
         <circle cx="16" cy="16" r="7.5" fill="currentColor"/>
         <path d="M16 3a13 13 0 0 1 0 26" fill="none" stroke="#67e8f9" stroke-width="1.8"/>
       </svg>
       <div class="brand-titles">
-        <span class="brand-name" id="topTitle">BLACKOUT</span>
-        <span class="brand-sub" id="topSub">General · Offline Ready</span>
+        <span class="brand-name" id="topTitle">General</span>
+        <span class="brand-sub" id="topSub">Blackout v3 · Offline AI</span>
       </div>
     </div>
     <div class="topbar-right">
-      <button type="button" class="offline-pill" id="airplanePill" title="Airplane Mode readiness">
+      <button type="button" class="offline-pill hidden" id="airplanePill" title="Airplane Mode readiness">
         <span class="dot"></span>
-        <span id="airplanePillText">Caching…</span>
+        <span id="airplanePillText">Airplane Ready ✓</span>
       </button>
       <button type="button" class="icon-btn" id="newChatBtn" title="New chat" aria-label="New chat">＋</button>
     </div>
   </header>
 
-  <!-- Auto Offline AI setup status bar -->
+  <!-- Single Deduplicated Setup Bar (auto-hides once ready!) -->
   <div class="setup-bar" id="setupBar" data-state="preparing" role="status" aria-live="polite">
     <div class="setup-row"><span class="setup-dot"></span><span id="setupText">Preparing offline AI… · keep open a few seconds</span></div>
     <div class="setup-track" id="setupTrack"><div class="setup-fill" id="setupFill"></div></div>
@@ -56,156 +57,219 @@
       </div>
     </section>
 
-    <!-- 2. MAPS & NAV VIEW -->
+    <!-- 2. FULL-BLEED TESLA-STYLE MAPS & NAV VIEW -->
     <section class="view" id="view-maps" aria-label="Offline Maps and Navigation">
-      <div class="maps-wrap">
-        <div class="map-stage">
-          <canvas id="mapCanvas"></canvas>
-          <div class="map-ctrls">
-            <button id="zoomInBtn" type="button" aria-label="Zoom in">+</button>
-            <button id="zoomOutBtn" type="button" aria-label="Zoom out">−</button>
-            <button id="worldBtn" type="button" aria-label="Show whole world" title="Whole world">◎</button>
+      <div class="tesla-map-stage">
+        <canvas id="mapCanvas"></canvas>
+
+        <!-- Floating Top Glass Navigate Pill + Dropdown -->
+        <div class="tesla-nav-wrap">
+          <div class="tesla-search-pill">
+            <span class="s-ico">⌕</span>
+            <input type="search" id="navSearchInput" placeholder="Navigate" autocomplete="off" aria-label="Navigate destination search">
+            <button type="button" class="s-clear" id="navClearBtn" title="Clear route" aria-label="Clear route">✕</button>
           </div>
-          <div class="map-legend" id="mapLegend">Offline vector map · drag to pan · tap to drop a pin</div>
-          <div class="pin-pop" id="pinPop">
-            <strong id="pinTitle">Dropped pin</strong>
-            <span class="co" id="pinCoords"></span>
-            <div class="acts">
-              <button class="secondary" id="pinFromBtn" type="button">Set Start</button>
-              <button class="primary" id="pinToBtn" type="button">Directions</button>
-              <button class="secondary" id="pinSaveBtn" type="button">Save POI</button>
+          <div class="tesla-dropdown hidden" id="navDropdown">
+            <div class="nav-from-row">
+              <span>From</span>
+              <input type="text" id="navFromInput" placeholder="Origin city or GPS" autocomplete="off">
+              <button type="button" id="navSwapBtn" title="Swap start and destination">⇅</button>
+              <button type="button" id="navCloseBtn" title="Close">✕</button>
             </div>
+            <div class="pills" id="navCatPills">
+              <button type="button" class="pill active" data-cat="all">All</button>
+              <button type="button" class="pill" data-cat="city">Cities</button>
+              <button type="button" class="pill" data-cat="airport">Airports</button>
+              <button type="button" class="pill" data-cat="custom">Saved</button>
+              <button type="button" class="pill" data-cat="recent">Recent</button>
+            </div>
+            <div class="nav-results" id="navResults"></div>
           </div>
         </div>
 
-        <aside class="map-panel" id="mapPanel">
-          <div class="sheet-handle" id="sheetHandle" aria-label="Expand or collapse panel"><i></i></div>
-          <section>
-            <div class="dir-row">
-              <span class="lbl">From</span>
-              <input type="text" id="fromInput" placeholder="My location or a place" autocomplete="off">
-              <button class="mini" id="swapBtn" type="button" title="Swap" aria-label="Swap">⇅</button>
-              <div class="suggest hidden" id="fromSuggest"></div>
-            </div>
-            <div class="dir-row">
-              <span class="lbl">To</span>
-              <input type="text" id="toInput" placeholder="Where to? City, airport, or POI" autocomplete="off">
-              <button class="mini" id="clearRouteBtn" type="button" title="Clear route" aria-label="Clear route">✕</button>
-              <div class="suggest hidden" id="toSuggest"></div>
-            </div>
-            <div class="modes pills" id="modePills">
-              <button class="pill" data-mode="walking" type="button">🚶 Walk</button>
-              <button class="pill" data-mode="cycling" type="button">🚲 Bike</button>
-              <button class="pill active" data-mode="driving" type="button">🚗 Drive</button>
-              <button class="secondary" id="locateBtn" type="button" style="margin-left:auto;min-height:32px;padding:4px 9px;font-size:12px">📍 GPS</button>
-            </div>
-            <button class="primary" id="goBtn" type="button" style="width:100%">Get Directions</button>
-            <div class="gps-status" id="gpsStatus">GPS satellites work offline — no cell or Wi-Fi needed.</div>
-          </section>
+        <!-- Floating Right-Side Circular Controls -->
+        <div class="tesla-fabs">
+          <button type="button" class="tesla-fab" id="gpsBtn" title="Recenter GPS" aria-label="Recenter GPS">📍</button>
+          <button type="button" class="tesla-fab" id="sunHudBtn" title="Sun Compass HUD" aria-label="Sun Compass HUD">☀</button>
+          <button type="button" class="tesla-fab" id="zoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" class="tesla-fab" id="zoomOutBtn" title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" class="tesla-fab" id="addPoiFab" title="Add Saved POI" aria-label="Add Saved POI">★</button>
+        </div>
 
-          <section id="routeSection" class="hidden">
-            <h3>Route</h3>
-            <div class="route-card" id="routeCard"></div>
-          </section>
+        <!-- Floating Sun Compass HUD -->
+        <div class="sun-hud hidden" id="sunHudCard">
+          <div class="sun-hud-head">
+            <span>NO-SATELLITE SUN COMPASS</span>
+            <button type="button" id="sunHudClose" aria-label="Close Sun Compass">✕</button>
+          </div>
+          <div class="sun-box">
+            <svg id="sunDial" viewBox="0 0 120 120" width="84" height="84" aria-label="Sun compass dial"></svg>
+            <div class="sun-info" id="sunInfo"></div>
+          </div>
+        </div>
 
-          <section>
-            <h3>Places &amp; POIs</h3>
-            <div class="pills" id="catPills">
-              <button class="pill active" data-cat="all" type="button">All</button>
-              <button class="pill" data-cat="city" type="button">Cities</button>
-              <button class="pill" data-cat="airport" type="button">Airports</button>
-              <button class="pill" data-cat="medical" type="button">Medical</button>
-              <button class="pill" data-cat="custom" type="button">My POIs</button>
-              <button class="pill" data-cat="recent" type="button">Recent</button>
-            </div>
-            <div class="place-list" id="placeList"></div>
-            <button class="secondary" id="addPoiBtn" type="button" style="width:100%">+ Add Custom POI</button>
-            <div class="note" id="mapsInfo"></div>
-          </section>
+        <!-- Floating Dropped Pin Card -->
+        <div class="pin-pop" id="pinPop">
+          <div class="pin-pop-head">
+            <strong id="pinTitle">Dropped Pin</strong>
+            <button type="button" class="icon-btn" id="pinCloseBtn" style="width:26px;height:26px;font-size:12px">✕</button>
+          </div>
+          <span class="co" id="pinCoords"></span>
+          <div class="acts">
+            <button class="secondary" id="pinFromBtn" type="button">Set Start</button>
+            <button class="primary" id="pinToBtn" type="button">Navigate Here</button>
+            <button class="secondary" id="pinSaveBtn" type="button">Save POI</button>
+          </div>
+        </div>
 
-          <section>
-            <h3>No-Satellite Sun Compass</h3>
-            <div class="sun-box">
-              <svg id="sunDial" viewBox="0 0 120 120" width="96" height="96" aria-label="Sun compass dial"></svg>
-              <div class="sun-info" id="sunInfo"></div>
-            </div>
-          </section>
-        </aside>
+        <!-- Floating Bottom Tesla Trip Card -->
+        <div class="tesla-trip-card hidden" id="teslaTripCard">
+          <div class="trip-top">
+            <span class="trip-eta" id="tripEta">1 h 34 m</span>
+            <span class="trip-arrival" id="tripArrival">7:30 PM arrival</span>
+          </div>
+          <div>
+            <div class="trip-route-title" id="tripTitle">Colorado Springs → Denver</div>
+            <div class="trip-meta" id="tripMeta">64 mi (102 km) · 352° N</div>
+          </div>
+          <div class="trip-modes" id="tripModes">
+            <button type="button" class="mode-chip active" data-mode="driving">🚗 Drive</button>
+            <button type="button" class="mode-chip" data-mode="cycling">🚲 Bike</button>
+            <button type="button" class="mode-chip" data-mode="walking">🚶 Walk</button>
+          </div>
+          <div class="trip-actions">
+            <button type="button" class="primary" id="tripAskNavBtn">🧭 Ask Navigator</button>
+            <button type="button" class="secondary" id="tripSharePinBtn">📍 Share Pin</button>
+            <button type="button" class="danger" id="tripEndBtn">End</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 3. AGENTS VIEW -->
-    <section class="view" id="view-agents" aria-label="Agents">
+    <!-- 3. AGENTS & CLUSTERS VIEW -->
+    <section class="view" id="view-agents" aria-label="Agents and Clusters">
       <div class="page-scroll">
-        <div class="section-title">
-          <h2>Agents</h2>
-          <div style="display:flex;gap:6px">
-            <button type="button" class="secondary" id="importAgentBtn">Import</button>
-            <button type="button" class="primary" id="newAgentBtn">+ New</button>
-          </div>
+        <div class="seg-control" role="tablist" aria-label="Agents or Clusters">
+          <button type="button" class="seg-btn active" id="segAgentsBtn" data-seg="agents" aria-selected="true">Agents</button>
+          <button type="button" class="seg-btn" id="segClustersBtn" data-seg="clusters" aria-selected="false">Clusters</button>
         </div>
-        <input type="file" id="importAgentFile" accept=".json,.blackout-agent.json" class="hidden">
-        <div class="agent-grid" id="agentList"></div>
+
+        <div id="agentsSubView">
+          <div class="section-title" style="margin-bottom:10px">
+            <h2>Built-In &amp; Custom Agents</h2>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="secondary" id="importAgentBtn">Import</button>
+              <button type="button" class="primary" id="newAgentBtn">+ New</button>
+            </div>
+          </div>
+          <input type="file" id="importAgentFile" accept=".json,.blackout-agent.json" class="hidden">
+          <div class="agent-grid" id="agentList"></div>
+        </div>
+
+        <div id="clustersSubView" class="hidden">
+          <div class="section-title" style="margin-bottom:10px">
+            <h2>Agent Clusters</h2>
+            <button type="button" class="primary" id="newClusterBtn">+ New Cluster</button>
+          </div>
+          <p class="note" style="margin:0 0 10px">Run multiple specialized agents in sequence with a unified final synthesis—100% offline.</p>
+          <div class="agent-grid" id="clusterList"></div>
+        </div>
       </div>
     </section>
 
-    <!-- 4. MEMORY VIEW -->
-    <section class="view" id="view-memory" aria-label="Local Memory">
+    <!-- 4. OFFLINE COMMS & LOCATION SHARING VIEW -->
+    <section class="view" id="view-comms" aria-label="Offline Comms and Location Sharing">
       <div class="page-scroll">
         <div class="section-title">
-          <h2>Local Memory</h2>
-          <button type="button" class="danger" id="clearMemBtn">Clear All</button>
+          <h2>Offline Comms &amp; Pins</h2>
+          <span class="badge info" id="commsModeBadge">Airplane Mode Ready</span>
         </div>
+
+        <!-- Pure Airplane-Mode GPS Pin / Coord Card -->
         <div class="card">
-          <h3>Add a private fact</h3>
-          <p>Stored only on this device and automatically injected into your AI chats.</p>
+          <h3>Offline GPS Pin &amp; Coord Card</h3>
+          <p>Works with zero Wi-Fi or cell service. Copy and relay over satellite, radio, or SMS.</p>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" id="callsignInput" placeholder="Your callsign (e.g. ALPHA-1)" style="flex:1 1 auto">
+            <button type="button" class="secondary" id="refreshCoordBtn" style="flex:0 0 auto">📍 Refresh GPS</button>
+          </div>
+          <div class="coord-box" id="coordCardBox">Acquiring coordinates…</div>
           <div style="display:flex;gap:8px">
-            <input type="text" id="memInput" placeholder="e.g. Based in Colorado Springs, prefers concise answers">
-            <button type="button" class="primary" id="addMemBtn" style="flex:0 0 auto">Save</button>
+            <button type="button" class="primary" id="copyCoordBtn" style="flex:1 1 auto">Copy GPS Coord Card</button>
+            <button type="button" class="secondary" id="pinOnMapBtn" style="flex:0 0 auto">View on Map</button>
           </div>
         </div>
-        <div class="mem-list" id="memList"></div>
+
+        <!-- LAN / Hotspot Hub Mode -->
+        <div class="card">
+          <h3>LAN / Hotspot Team Hub</h3>
+          <p>Connect to a Blackout Desktop v3 server on the same Wi-Fi or phone hotspot for group text, Push-to-Talk voice, and live teammate pins on the Tesla Map.</p>
+          <div style="display:flex;gap:8px">
+            <input type="url" id="commsHubUrl" placeholder="http://192.168.1.50:8080">
+            <button type="button" class="primary" id="commsConnectBtn" style="flex:0 0 auto">Connect</button>
+          </div>
+          <div class="comms-feed" id="commsFeed">
+            <div class="note">Not connected to a LAN hub. Use the Offline GPS Coord Card above in Airplane Mode, or connect on local Wi-Fi/hotspot.</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="commsMsgInput" placeholder="Send team message…">
+            <button type="button" class="secondary" id="commsSendBtn" style="flex:0 0 auto">Send</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button type="button" class="ptt-btn" id="pttBtn">🎙 Hold to Talk (PTT)</button>
+            <button type="button" class="secondary" id="broadcastPinBtn">📡 Broadcast My Pin</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 5. SETTINGS VIEW -->
-    <section class="view" id="view-settings" aria-label="Settings and Offline AI">
+    <!-- 5. SETTINGS & MEMORY VIEW -->
+    <section class="view" id="view-settings" aria-label="Settings and Memory">
       <div class="page-scroll">
-        <div class="section-title">
-          <h2>Settings &amp; Offline AI</h2>
-        </div>
+        <div class="section-title"><h2>Settings &amp; Memory</h2></div>
 
         <!-- Airplane Mode Readiness -->
         <div class="card">
           <h3>Airplane Mode Readiness</h3>
           <div class="readiness-list">
-            <div class="ready-row">
-              <span>App &amp; 100-Place Offline Maps</span>
-              <span class="badge warn" id="readyAppBadge">Checking…</span>
-            </div>
-            <div class="ready-row">
-              <span>On-Device AI Runtime (WASM)</span>
-              <span class="badge warn" id="readyEngineBadge">Checking…</span>
-            </div>
-            <div class="ready-row">
-              <span>Built-in Offline AI</span>
-              <span class="badge warn" id="readyModelBadge">Checking…</span>
-            </div>
+            <div class="ready-row"><span>App &amp; 100-Place Tesla Maps</span><span class="badge warn" id="readyAppBadge">Checking…</span></div>
+            <div class="ready-row"><span>On-Device AI Runtime (WASM)</span><span class="badge warn" id="readyEngineBadge">Checking…</span></div>
+            <div class="ready-row"><span>Built-in Offline AI</span><span class="badge warn" id="readyModelBadge">Checking…</span></div>
           </div>
-          <p id="readyHint">Open Blackout once while online on iPhone or Android until it shows Ready for Airplane Mode ✓.</p>
         </div>
 
-        <!-- On-Device Offline AI Models -->
+        <!-- Offline AI Brain -->
         <div class="card">
           <h3>Offline AI Brain</h3>
           <p>The built-in AI sets itself up automatically the first time you open Blackout online. Want a bigger brain? Optional upgrades are below.</p>
           <div id="modelCards" style="display:flex;flex-direction:column;gap:9px"></div>
         </div>
 
+        <!-- Persistent IndexedDB Memory Vault -->
+        <div class="card" id="memorySection">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <h3>Persistent Memory Vault (IndexedDB)</h3>
+            <span class="badge info" id="memCountBadge">0 facts</span>
+          </div>
+          <p>Auto-extracts key facts from chats and injects relevant memories into every agent &amp; cluster offline.</p>
+          <input type="search" id="memSearchInput" placeholder="Search saved memories…">
+          <div style="display:flex;gap:8px">
+            <input type="text" id="memInput" placeholder="Add a fact (e.g. Callsign is Nomad-1)">
+            <button type="button" class="primary" id="addMemBtn" style="flex:0 0 auto">Save</button>
+          </div>
+          <div class="mem-list" id="memList"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="secondary" id="exportMemBtn" style="flex:1 1 auto">Export JSON</button>
+            <button type="button" class="secondary" id="importMemBtn" style="flex:1 1 auto">Import JSON</button>
+            <button type="button" class="danger" id="clearMemBtn" style="flex:0 0 auto">Clear</button>
+            <input type="file" id="importMemFile" accept=".json" class="hidden">
+          </div>
+        </div>
+
         <!-- Desktop LAN Connection -->
         <div class="card">
           <h3>Connect to Desktop Blackout (Wi-Fi)</h3>
-          <p>Optional: point your phone to your Mac/PC running <code>./run.sh --lan</code> to use larger desktop models at home.</p>
+          <p>Optional: link to your Mac/PC running <code>./run.sh --lan</code> for larger models at home.</p>
           <div style="display:flex;gap:8px">
             <input type="url" id="desktopUrlInput" placeholder="http://192.168.1.50:8080">
             <button type="button" class="secondary" id="testDesktopBtn" style="flex:0 0 auto">Test</button>
@@ -217,7 +281,7 @@
           <div class="note" id="desktopStatus">Not configured — using on-device phone AI.</div>
         </div>
 
-        <!-- Links & Reset -->
+        <!-- More -->
         <div class="card">
           <h3>More</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -229,7 +293,7 @@
     </section>
   </main>
 
-  <!-- Bottom Navigation Bar -->
+  <!-- 5-Tab Bottom Navigation Bar -->
   <nav class="bottom-nav" aria-label="App navigation">
     <button type="button" class="nav-tab active" data-view="chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -243,9 +307,9 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
       <span>Agents</span>
     </button>
-    <button type="button" class="nav-tab" data-view="memory">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-      <span>Memory</span>
+    <button type="button" class="nav-tab" data-view="comms">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+      <span>Comms</span>
     </button>
     <button type="button" class="nav-tab" data-view="settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -253,6 +317,21 @@
     </button>
   </nav>
 </div>
+
+<!-- Slide-Out Chats Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="chats-drawer" id="chatsDrawer" aria-label="Chat threads">
+  <div class="drawer-head">
+    <strong>CHATS</strong>
+    <button type="button" class="icon-btn" id="drawerCloseBtn" aria-label="Close drawer">✕</button>
+  </div>
+  <button type="button" class="primary" id="drawerNewChatBtn" style="width:100%">＋ New Chat</button>
+  <input type="search" id="chatSearchInput" placeholder="Search chats…">
+  <div class="drawer-list" id="chatList"></div>
+  <div class="drawer-foot">
+    <button type="button" class="secondary" id="drawerMemoryBtn" style="width:100%">🧠 Memory Vault (<span id="drawerMemCount">0</span>)</button>
+  </div>
+</aside>
 
 <!-- Agent Modal -->
 <div class="modal" id="agentModal" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle">
@@ -271,21 +350,44 @@
   </div>
 </div>
 
+<!-- Cluster Modal -->
+<div class="modal" id="clusterModal" role="dialog" aria-modal="true" aria-labelledby="clusterModalTitle">
+  <div class="modal-card">
+    <h3 id="clusterModalTitle">New Agent Cluster</h3>
+    <div style="display:grid;grid-template-columns:72px 1fr;gap:8px">
+      <label class="field">Icon<input type="text" id="clusterIconInput" value="⚡" maxlength="4"></label>
+      <label class="field">Cluster Name<input type="text" id="clusterNameInput" placeholder="e.g. Launch Squad"></label>
+    </div>
+    <label class="field">Description<input type="text" id="clusterDescInput" placeholder="What this cluster accomplishes together"></label>
+    <label class="field">Workflow Mode
+      <select id="clusterModeInput">
+        <option value="sequential">Sequential + Final Synthesis</option>
+        <option value="roundtable">Multi-Perspective Roundtable</option>
+      </select>
+    </label>
+    <div class="field"><span>Select Member Agents</span><div class="member-checks" id="clusterMemberChecks"></div></div>
+    <div class="modal-acts">
+      <button type="button" class="secondary" id="clusterCancelBtn">Cancel</button>
+      <button type="button" class="primary" id="clusterSaveBtn">Save Cluster</button>
+    </div>
+  </div>
+</div>
+
 <!-- Custom POI Modal -->
 <div class="modal" id="poiModal" role="dialog" aria-modal="true" aria-labelledby="poiModalTitle">
   <div class="modal-card">
     <h3 id="poiModalTitle">Save Custom POI</h3>
-    <label class="field">Name<input type="text" id="poiName" placeholder="e.g. Basecamp, Hospital, Shelter"></label>
+    <label class="field">Name<input type="text" id="poiName" placeholder="e.g. Home, Basecamp, Hospital"></label>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <label class="field">Latitude<input type="number" step="any" id="poiLat"></label>
       <label class="field">Longitude<input type="number" step="any" id="poiLon"></label>
     </div>
     <label class="field">Category
       <select id="poiCat">
-        <option value="custom">My POI</option>
+        <option value="custom">Saved POI</option>
+        <option value="home">Home</option>
+        <option value="work">Work</option>
         <option value="medical">Medical</option>
-        <option value="city">City / Town</option>
-        <option value="airport">Airport</option>
       </select>
     </label>
     <div class="modal-acts">

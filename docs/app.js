@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const SW_CACHE = "blackout-site-v3";
+  const SW_CACHE = "blackout-site-v4";
 
   function detectOS() {
     const ua = navigator.userAgent || "";
@@ -140,7 +140,7 @@
       if (!pill || !txt) continue;
       if (ready) {
         pill.dataset.state = !navigator.onLine ? "offline" : "ready";
-        txt.textContent = !navigator.onLine ? "Airplane Mode Active ✓" : "Ready for Airplane Mode ✓";
+        txt.textContent = !navigator.onLine ? "Ready for Airplane Mode ✓" : "App cached · open icon once for AI";
       } else {
         pill.dataset.state = "caching";
         txt.textContent = "Preparing Airplane Mode…";
