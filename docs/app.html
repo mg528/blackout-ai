@@ -66,7 +66,7 @@
         <div class="tesla-nav-wrap">
           <div class="tesla-search-pill">
             <span class="s-ico">⌕</span>
-            <input type="search" id="navSearchInput" placeholder="Navigate" autocomplete="off" aria-label="Navigate destination search">
+            <input type="search" id="navSearchInput" placeholder="Search city, ZIP, airport, or address" autocomplete="off" aria-label="Navigate destination search">
             <button type="button" class="s-clear" id="navClearBtn" title="Clear route" aria-label="Clear route">✕</button>
           </div>
           <div class="tesla-dropdown hidden" id="navDropdown">
@@ -79,6 +79,7 @@
             <div class="pills" id="navCatPills">
               <button type="button" class="pill active" data-cat="all">All</button>
               <button type="button" class="pill" data-cat="city">Cities</button>
+              <button type="button" class="pill" data-cat="zip">ZIPs</button>
               <button type="button" class="pill" data-cat="airport">Airports</button>
               <button type="button" class="pill" data-cat="custom">Saved</button>
               <button type="button" class="pill" data-cat="recent">Recent</button>
@@ -400,6 +401,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="./maps-offline.js"></script>
 <script src="./maps-engine.js"></script>
 <script type="module" src="./app-ui.js"></script>
 </body>

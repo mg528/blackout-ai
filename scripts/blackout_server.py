@@ -1086,12 +1086,12 @@ class BlackoutHandler(BaseHTTPRequestHandler):
         if path == "/sw.js":
             sw_js = (
                 "const CACHE = 'blackout-v3-shell';\n"
-                "const ASSETS = ['/', '/manifest.json', '/app.css', '/world-data.js', '/maps.js', '/app.js'];\n"
+                "const ASSETS = ['/', '/manifest.json', '/app.css', '/world-data.js', '/maps.js', '/maps-offline.js', '/data/places-40k.json', '/app.js'];\n"
                 "self.addEventListener('install', (e) => {\n"
                 "  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));\n"
                 "});\n"
                 "self.addEventListener('activate', (e) => {\n"
-                "  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));\n"
+                "  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== 'blackout-map-tiles-v1' && k.indexOf('wllama') === -1).map((k) => caches.delete(k)))).then(() => self.clients.claim()));\n"
                 "});\n"
                 "self.addEventListener('fetch', (e) => {\n"
                 "  const url = new URL(e.request.url);\n"

@@ -395,3 +395,6 @@ button{cursor:pointer}
   .sun-hud{right:12px;top:70px;width:185px}
   .map-hud-pill{display:none}
 }
+
+.tesla-qchip.on{border-color:var(--accent);background:rgba(56,189,248,.2);color:#fff}
+#mapCatPills{margin-top:-2px}
