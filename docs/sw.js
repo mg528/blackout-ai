@@ -1,5 +1,5 @@
 /* Blackout PWA — network-first HTML for fresh pages, cache-first assets for Airplane Mode */
-const VERSION = "blackout-site-v9";
+const VERSION = "blackout-site-v10";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -22,7 +22,13 @@ const PRECACHE = [
   "./assets/fonts/GeistMono.ttf",
   "./vendor/wllama/index.min.js",
   "./vendor/wllama/wllama.wasm",
-  "./vendor/wllama/wllama-compat.wasm"
+  "./vendor/wllama/wllama-compat.wasm",
+  "./vision-offline.js",
+  "./vendor/vision/ort.wasm.min.js",
+  "./vendor/vision/ort-wasm-simd-threaded.mjs",
+  "./vendor/vision/ort-wasm-simd-threaded.wasm",
+  "./vendor/vision/mobilenetv2-12-int8.onnx",
+  "./vendor/vision/imagenet-labels.json"
 ];
 
 function isHtmlRequest(req, url) {

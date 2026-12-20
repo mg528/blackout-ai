@@ -343,10 +343,22 @@
       var stepTag = (m.meta && m.meta.step) ? "<span class='step-pill'>" + esc(m.meta.step) + "</span>" : "";
       html += "<div class='msg-head'><span>" + esc(m.agent_name) + "</span>" + stepTag + "</div>";
     }
+    if (m.meta && m.meta.photos && m.meta.photos.length) {
+      html += m.meta.photos.map(function (src) { return "<img class='msg-photo' src='" + src + "' alt='Attached photo'>"; }).join("");
+    }
     if (m.meta && m.meta.files && m.meta.files.length) {
       html += "<div class='msg-atts'>" + m.meta.files.map(function (f) { return "<span class='att-pill'>📄 " + esc(f) + "</span>"; }).join("") + "</div>";
     }
-    html += "<div class='msg-body'>" + renderMd(m.content) + "</div>";
+    var bodyHtml = "";
+    if (m.meta && m.meta.visionResult && window.BlackoutVision) {
+      bodyHtml += window.BlackoutVision.renderResultCardHtml(m.meta.visionResult, esc);
+    } else if (m.meta && m.meta.visionPending) {
+      bodyHtml += "<div class='vision-card'><div class='vision-card-head'><span class='vision-badge'>Offline Visual ID</span><span class='vision-cat'>Analyzing on-device…</span></div></div>";
+    }
+    if (m.content) {
+      bodyHtml += (bodyHtml ? "<div class='vision-text'>" : "") + renderMd(m.content) + (bodyHtml ? "</div>" : "");
+    }
+    html += "<div class='msg-body'>" + bodyHtml + "</div>";
     el.innerHTML = html;
     wrap.appendChild(el);
 
@@ -442,14 +454,22 @@
 
     if (!state.activeChatId) await createNewChat();
 
-    // Build file context if attachments exist
+    // Build file & photo context if attachments exist
     var fileCtx = "";
     var fileNames = [];
+    var imageAttachments = [];
     state.attachments.forEach(function (a) {
-      fileNames.push(a.name);
-      if (a.text) fileCtx += "\n\n[Attached File: " + a.name + "]\n" + a.text.slice(0, 6000);
+      if (a.kind === "image" && a.dataUrl) {
+        imageAttachments.push(a);
+      } else {
+        fileNames.push(a.name);
+        if (a.text) fileCtx += "\n\n[Attached File: " + a.name + "]\n" + a.text.slice(0, 6000);
+      }
     });
+    if (!text && imageAttachments.length) text = "Identify this photo";
     var userContent = text + fileCtx;
+    var photoUrls = imageAttachments.map(function (a) { return a.dataUrl; });
+    var userMeta = (fileNames.length || photoUrls.length) ? { files: fileNames.length ? fileNames : undefined, photos: photoUrls.length ? photoUrls : undefined } : null;
     input.value = "";
     state.attachments = [];
     renderAttachments();
@@ -458,9 +478,9 @@
     var uRes = await api("/api/chats/" + encodeURIComponent(state.activeChatId) + "/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "user", content: text, meta: fileNames.length ? { files: fileNames } : null })
+      body: JSON.stringify({ role: "user", content: text, meta: userMeta })
     });
-    var uMsg = (uRes.ok && uRes.data.message) ? uRes.data.message : { role: "user", content: text, meta: fileNames.length ? { files: fileNames } : null };
+    var uMsg = (uRes.ok && uRes.data.message) ? uRes.data.message : { role: "user", content: text, meta: userMeta };
     state.messages.push(uMsg);
     appendMsgDom(uMsg);
     await loadChats($("chatSearchInput").value.trim());
@@ -536,6 +556,56 @@
         });
         state.messages.push(synHolder);
         if (state.voiceRead) speakText(synReply);
+      } else if (imageAttachments.length && window.BlackoutVision) {
+        var vAgent = state.activeTarget.startsWith("agent:") ? getAgent(state.activeTarget.slice(6)) : getAgent("general");
+        var vHolder = { role: "assistant", agent_name: vAgent.icon + " " + vAgent.name, content: "", meta: { visionPending: true } };
+        var vBodyEl = appendMsgDom(vHolder);
+
+        var visionResult = await window.BlackoutVision.classifyImage(imageAttachments[0].dataUrl);
+        vHolder.meta = { visionResult: visionResult };
+        var cardHtml = window.BlackoutVision.renderResultCardHtml(visionResult, esc);
+        vBodyEl.innerHTML = cardHtml;
+        $("messages").scrollTop = $("messages").scrollHeight;
+
+        // Dual-path desktop LLM: native multimodal image_url if vision mmproj is active, else text-only follow-up with ONNX context.
+        var nativeVision = Boolean(state.status && state.status.vision);
+        var visionCtx = window.BlackoutVision.formatPromptContext(visionResult);
+        var llmOut = "";
+        try {
+          var vPayload;
+          if (nativeVision) {
+            vPayload = [
+              { role: "system", content: vAgent.system + memCtx },
+              {
+                role: "user",
+                content: [
+                  { type: "text", text: visionCtx + "\n\nUser question: " + userContent },
+                  { type: "image_url", image_url: { url: imageAttachments[0].dataUrl } }
+                ]
+              }
+            ];
+          } else {
+            vPayload = [
+              { role: "system", content: vAgent.system + memCtx },
+              { role: "user", content: visionCtx + "\n\nUser question: " + userContent }
+            ];
+          }
+          llmOut = await streamCompletion(vPayload, vAgent.temperature || 0.6, function (acc) {
+            vBodyEl.innerHTML = cardHtml + "<div class='vision-text'>" + renderMd(acc) + "</div>";
+            $("messages").scrollTop = $("messages").scrollHeight;
+          });
+        } catch (_llmErr) {
+          // Offline Visual ID card already delivered the identification cleanly even if llama-server is stopped.
+          llmOut = "";
+        }
+        vHolder.content = llmOut;
+        await api("/api/chats/" + encodeURIComponent(state.activeChatId) + "/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: "assistant", agent_name: vHolder.agent_name, content: llmOut, meta: { visionResult: visionResult } })
+        });
+        state.messages.push(vHolder);
+        if (state.voiceRead && llmOut) speakText(llmOut);
       } else {
         var agent = getAgent(state.activeTarget.slice(6));
         var holder = { role: "assistant", agent_name: agent.icon + " " + agent.name, content: "…" };
@@ -574,7 +644,8 @@
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
       if ((f.type && f.type.startsWith("image/"))) {
-        state.attachments.push({ name: f.name, kind: "image", text: "[Image attached: " + f.name + "]" });
+        var dataUrl = window.BlackoutVision ? await window.BlackoutVision.fileToDataUrl(f, 640) : "";
+        state.attachments.push({ name: f.name || "Photo", kind: "image", dataUrl: dataUrl, text: "[Image attached: " + (f.name || "Photo") + "]" });
       } else {
         var fd = new FormData();
         fd.append("file", f, f.name);
@@ -597,7 +668,7 @@
     state.attachments.forEach(function (a, idx) {
       var p = document.createElement("span");
       p.className = "att-pill";
-      p.innerHTML = esc(a.name) + " <button style='border:0;background:transparent;color:#fff' data-i='" + idx + "'>✕</button>";
+      p.innerHTML = (a.kind === "image" && a.dataUrl ? "<img class='att-thumb' src='" + a.dataUrl + "' alt=''>" : "") + esc(a.name) + " <button style='border:0;background:transparent;color:#fff' data-i='" + idx + "'>✕</button>";
       p.querySelector("button").addEventListener("click", function () { state.attachments.splice(idx, 1); renderAttachments(); });
       bar.appendChild(p);
     });
@@ -940,6 +1011,16 @@
     });
     $("attachBtn").addEventListener("click", function () { $("fileInput").click(); });
     $("fileInput").addEventListener("change", function (e) { if (e.target.files.length) attachFiles(e.target.files); e.target.value = ""; });
+    if ($("cameraBtn") && $("cameraInput")) {
+      $("cameraBtn").addEventListener("click", function () { $("cameraInput").click(); });
+      $("cameraInput").addEventListener("change", function (e) {
+        if (e.target.files && e.target.files.length) {
+          attachFiles(e.target.files);
+          $("promptInput").focus();
+        }
+        e.target.value = "";
+      });
+    }
     $("voiceReadBtn").addEventListener("click", function () {
       state.voiceRead = !state.voiceRead;
       $("voiceReadBtn").classList.toggle("on", state.voiceRead);
