@@ -1,5 +1,5 @@
 /* Blackout v3 Mobile PWA — Multi-Chat IndexedDB, Memory, Agent Clusters, Tesla Maps, Comms & Auto Offline AI */
-const SW_CACHE_VERSION = "blackout-site-v4";
+const SW_CACHE_VERSION = "blackout-site-v5";
 const AGENTS_KEY = "blackout.agents.v1";
 const CLUSTERS_KEY = "blackout.clusters.v1";
 const SETTINGS_KEY = "blackout.pwa.settings.v1";
@@ -264,6 +264,7 @@ const state = {
   appCached: false,
   engineCached: false,
   autoSetupChecked: false,
+  modelsChecked: false,
   autoSetupError: false,
   // Comms
   commsConnected: false,
@@ -519,11 +520,32 @@ function updateTopBar() {
 /* ---------- Service Worker + Deduplicated Readiness & Auto Offline AI ---------- */
 async function registerSW() {
   if (!("serviceWorker" in navigator)) return;
+  // Auto-update: iOS Home Screen apps have no refresh button, so reload once when a NEW SW takes control
+  // (never on first install, when there was no controller yet).
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  });
   try {
-    await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    const reg = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    if (navigator.onLine && reg && reg.update) reg.update().catch(() => {});
     await navigator.serviceWorker.ready;
   } catch {}
   refreshReadiness();
+}
+
+async function checkForAppUpdate() {
+  if (!("serviceWorker" in navigator)) { toast("Updates are not supported in this browser."); return; }
+  if (!navigator.onLine) { toast("Connect to the internet to check for an app update."); return; }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("./");
+    if (!reg) { toast("App cache not ready yet — reopen once while online."); return; }
+    await reg.update();
+    toast(reg.installing || reg.waiting ? "Updating Blackout…" : "Blackout is up to date ✓");
+  } catch { toast("Could not check for updates right now."); }
 }
 
 async function refreshReadiness() {
@@ -562,6 +584,10 @@ async function refreshReadiness() {
       pill.classList.add("ready");
       pillText.textContent = "Airplane Ready ✓";
     }
+  } else if (!state.modelsChecked) {
+    // Still checking local storage for a cached model: show nothing yet (never flash "Preparing"/"Caching").
+    pill.classList.add("hidden");
+    bar.classList.add("hidden");
   } else {
     pill.classList.add("hidden");
     bar.classList.remove("hidden");
@@ -604,6 +630,19 @@ function updateProgressBarLight(modelId) {
 }
 
 /* ---------- Vendored Wllama Engine (Single-Thread + Safari Compat) ---------- */
+// Strict async mutex: downloads, loadModelFromUrl, createChatCompletion and exit NEVER overlap.
+let engineChain = Promise.resolve();
+function withEngine(fn) {
+  const run = engineChain.then(fn, fn);
+  engineChain = run.then(() => {}, () => {});
+  return run;
+}
+const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") || (/Mac/i.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
+const LOAD_PARAMS = IS_MOBILE
+  ? { useCache: true, n_ctx: 1024, n_batch: 128, n_threads: 1, embeddings: false }
+  : { useCache: true, n_ctx: 2048, n_batch: 256, n_threads: 1, embeddings: false };
+function modelByUrl(url) { return OFFLINE_MODELS.find((m) => m.url === url) || null; }
+
 async function ensureWllama() {
   if (state.wllama) return state.wllama;
   if (!state.wllamaMod) state.wllamaMod = await import("./vendor/wllama/index.min.js");
@@ -618,6 +657,12 @@ async function ensureWllama() {
 }
 
 async function autoSetupOfflineAI() {
+  if (state.cachedModelUrls.size === 0) {
+    // Re-check storage (wllama cache + OPFS) before ever touching the network.
+    const urls = await withEngine(() => detectCachedModels());
+    urls.forEach((u) => state.cachedModelUrls.add(u));
+    if (urls.size) { state.activeModelId = (pickCachedModel() || {}).id || null; refreshReadiness(); renderModelCards(); return; }
+  }
   if (state.cachedModelUrls.size > 0 || state.loadedModelId || state.loadingModelId || !navigator.onLine) {
     refreshReadiness();
     return;
@@ -628,21 +673,71 @@ async function autoSetupOfflineAI() {
   refreshReadiness();
 }
 
-async function refreshCachedModels() {
+async function scanOpfsCachedModels() {
+  // Fallback: list wllama's OPFS cache directory directly (wllama stores GGUF files in OPFS /cache).
+  const found = new Set();
+  try {
+    if (!navigator.storage || !navigator.storage.getDirectory) return found;
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle("cache");
+    for await (const [name, handle] of dir.entries()) {
+      if (handle.kind !== "file") continue;
+      const m = OFFLINE_MODELS.find((x) => name.includes(x.url.split("/").pop()));
+      if (m) {
+        try { const f = await handle.getFile(); if (f.size > 1024 * 1024) found.add(m.url); } catch {}
+      }
+    }
+  } catch {}
+  return found;
+}
+
+async function detectCachedModels() {
+  const urls = new Set();
   try {
     const w = await ensureWllama();
-    const models = await w.modelManager.getModels({ includeInvalid: false });
-    state.cachedModelUrls = new Set(models.map((m) => m.url));
+    const models = await w.modelManager.getModels({ includeInvalid: true });
+    models.forEach((m) => { if (m && m.url) urls.add(m.url); });
+    try {
+      const entries = await w.cacheManager.list();
+      (entries || []).forEach((e) => {
+        const u = e && e.metadata && e.metadata.originalURL;
+        if (u && OFFLINE_MODELS.some((m) => m.url === u)) urls.add(u);
+      });
+    } catch {}
   } catch {}
+  (await scanOpfsCachedModels()).forEach((u) => urls.add(u));
+  return urls;
+}
+
+function pickCachedModel() {
+  const last = OFFLINE_MODELS.find((m) => m.id === state.settings.lastModelId && state.cachedModelUrls.has(m.url));
+  if (last) return last;
+  return OFFLINE_MODELS.find((m) => state.cachedModelUrls.has(m.url)) || null;
+}
+
+async function refreshCachedModels() {
+  const urls = await withEngine(() => detectCachedModels());
+  urls.forEach((u) => state.cachedModelUrls.add(u));
+  state.modelsChecked = true;
+  const any = state.cachedModelUrls.size > 0;
+  if (any) {
+    state.activeModelId = (pickCachedModel() || {}).id || null;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
+  }
   renderModelCards();
   refreshReadiness();
   if (!state.autoSetupChecked) {
     state.autoSetupChecked = true;
-    autoSetupOfflineAI();
+    // Only download the built-in model if NO model at all is cached.
+    if (!any) autoSetupOfflineAI();
   }
 }
 
-async function loadOrDownloadModel(modelId, opts = {}) {
+function loadOrDownloadModel(modelId, opts = {}) {
+  return withEngine(() => loadOrDownloadModelLocked(modelId, opts));
+}
+
+async function loadOrDownloadModelLocked(modelId, opts = {}) {
   const model = OFFLINE_MODELS.find((m) => m.id === modelId);
   if (!model || state.loadingModelId) return;
   const isCached = state.cachedModelUrls.has(model.url);
@@ -659,7 +754,7 @@ async function loadOrDownloadModel(modelId, opts = {}) {
     const w = await ensureWllama();
     if (w.isModelLoaded()) { await w.exit(); state.loadedModelId = null; }
     await w.loadModelFromUrl(model.url, {
-      useCache: true, n_ctx: 2048, n_threads: 1,
+      ...LOAD_PARAMS,
       progressCallback: ({ loaded, total }) => {
         if (total > 0) {
           const prev = (state.downloadProgress[modelId] || {}).pct || 0;
@@ -675,6 +770,7 @@ async function loadOrDownloadModel(modelId, opts = {}) {
     state.loadedModelId = modelId;
     state.cachedModelUrls.add(model.url);
     state.settings.lastModelId = modelId;
+    state.activeModelId = modelId;
     saveSettings();
     if (!opts.silent) toast(model.name + " ready for Airplane Mode ✓");
   } catch (err) {
@@ -689,6 +785,9 @@ async function loadOrDownloadModel(modelId, opts = {}) {
 }
 
 async function deleteCachedModel(modelId) {
+  return withEngine(() => deleteCachedModelLocked(modelId));
+}
+async function deleteCachedModelLocked(modelId) {
   const model = OFFLINE_MODELS.find((m) => m.id === modelId);
   if (!model) return;
   try {
@@ -840,21 +939,71 @@ async function runModelTurn(messages, temp, outMsg, signal) {
     return;
   }
 
-  const w = await ensureWllama();
+  return withEngine(async () => {
+    try {
+      await generateLocal(messages, temp, outMsg, signal, lastBubble);
+    } catch (err) {
+      if (signal && signal.aborted) throw err;
+      if (!isEngineCrash(err)) throw err;
+      // Silent recovery: rebuild the engine and reload the already-cached model from OPFS (zero network), then retry once.
+      console.warn("On-device AI hiccup, recovering:", err && err.message);
+      await recoverEngine();
+      outMsg.content = "";
+      await generateLocal(messages, temp, outMsg, signal, lastBubble);
+    }
+  });
+}
+
+function isEngineCrash(err) {
+  const msg = String((err && (err.message || err.name)) || err || "");
+  return /abort|runtime|memory|out of bounds|unreachable|table index|exit\(|null function|not loaded|context|exception/i.test(msg);
+}
+
+async function generateLocal(messages, temp, outMsg, signal, lastBubble) {
+  let w = await ensureWllama();
+  if (!w.isModelLoaded() || !state.loadedModelId) {
+    await reloadCachedModelLocked();
+    w = state.wllama;
+  }
+  // kvClear is not exposed by wllama 4.1; cache_prompt:false forces a fresh prompt eval each turn,
+  // so multi-turn KV state never carries over or overflows between turns.
   const stream = await w.createChatCompletion({
-    messages, stream: true, nPredict: 256, sampling: { temp, top_p: 0.9 }, signal
+    messages, stream: true, nPredict: IS_MOBILE ? 320 : 512, sampling: { temp, top_p: 0.9 }, cache_prompt: false, signal
   });
   for await (const chunk of stream) {
     if (signal.aborted) break;
     const d = chunk && chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content;
     if (d) {
       outMsg.content += d;
-      if (lastBubble) {
-        lastBubble.innerHTML = renderFormattedText(outMsg.content);
+      const bubbles = $("chatMessages").querySelectorAll(".msg.assistant .bubble");
+      const lb = bubbles[bubbles.length - 1] || lastBubble;
+      if (lb) {
+        lb.innerHTML = renderFormattedText(outMsg.content);
         $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
       }
     }
   }
+}
+
+async function reloadCachedModelLocked() {
+  const target = OFFLINE_MODELS.find((m) => m.id === state.loadedModelId)
+    || OFFLINE_MODELS.find((m) => m.id === state.activeModelId)
+    || pickCachedModel();
+  if (!target) throw new Error("No cached offline AI model");
+  const w = await ensureWllama();
+  try { if (w.isModelLoaded()) await w.exit(); } catch {}
+  await w.loadModelFromUrl(target.url, Object.assign({}, LOAD_PARAMS));
+  state.loadedModelId = target.id;
+  state.cachedModelUrls.add(target.url);
+}
+
+async function recoverEngine() {
+  const targetId = state.loadedModelId || state.activeModelId || (pickCachedModel() || {}).id;
+  try { if (state.wllama && state.wllama.isModelLoaded()) await state.wllama.exit(); } catch {}
+  state.wllama = null;
+  state.loadedModelId = null;
+  if (targetId) state.activeModelId = targetId;
+  await reloadCachedModelLocked();
 }
 
 async function sendMessage() {
@@ -930,13 +1079,18 @@ async function sendMessage() {
       const msgObj = { role: "assistant", content: "", agentName: ag.name, agentIcon: ag.icon, ts: Date.now() };
       c.messages.push(msgObj);
       renderMessages();
-      const history = c.messages.slice(0, -1).slice(-10).map((m) => ({ role: m.role, content: m.content }));
+      const history = c.messages.slice(0, -1).slice(IS_MOBILE ? -6 : -8).map((m) => ({ role: m.role, content: m.content }));
+      while (history.length && history[0].role !== "user") history.shift();
       await runModelTurn([{ role: "system", content: buildSystemPrompt(ag, text) }, ...history], ag.temperature || 0.7, msgObj, state.abortCtrl.signal);
     }
   } catch (err) {
     if (err && err.name !== "AbortError") {
       const last = c.messages[c.messages.length - 1];
-      if (last && last.role === "assistant" && !last.content) last.content = "Error: " + (err.message || "Could not generate response.");
+      if (last && last.role === "assistant" && !last.content) {
+        last.content = isEngineCrash(err)
+          ? "The on-device AI needed a quick restart and couldn't finish this reply. Please send your message again."
+          : "Couldn't generate a reply: " + (err.message || "please try again.");
+      }
     }
   } finally {
     state.streaming = false; state.abortCtrl = null;
@@ -1320,6 +1474,8 @@ async function init() {
     toast("Local data cleared — reloading…"); setTimeout(() => location.reload(), 500);
   });
 
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
+  if ($("checkUpdateBtn")) $("checkUpdateBtn").addEventListener("click", checkForAppUpdate);
   window.addEventListener("online", () => { refreshReadiness(); if (state.autoSetupChecked) autoSetupOfflineAI(); });
   window.addEventListener("offline", refreshReadiness);
 
