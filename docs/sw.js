@@ -1,5 +1,5 @@
 /* Blackout PWA — network-first HTML for fresh pages, cache-first assets for Airplane Mode */
-const VERSION = "blackout-site-v10";
+const VERSION = "blackout-site-v11";
 const PRECACHE = [
   "./",
   "./index.html",

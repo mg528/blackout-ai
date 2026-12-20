@@ -42,11 +42,26 @@ html, body {
   overflow: hidden; overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
+/* Lock the document to the visible viewport so nothing can push the bottom tabs below the fold. */
+html {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  overflow: hidden;
+}
+body {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  overflow: hidden;
+}
 .hidden { display: none !important; }
 
 .app-shell {
   display: flex; flex-direction: column;
-  width: 100%; height: 100dvh; max-width: 100vw; overflow: hidden;
+  /* Pin to the layout viewport. Do NOT use 100dvh/100vh here: on Android Chrome,
+     Samsung Internet and installed PWAs those units can be taller than the visible
+     viewport, which pushed .bottom-nav below the fold. inset:0 always matches the
+     visible layout viewport on Android and iOS. */
+  position: fixed; inset: 0;
+  width: auto; height: auto !important; max-height: none !important; max-width: 100%;
+  min-height: 0; overflow: hidden;
   background: radial-gradient(circle at 50% -10%, rgba(59, 130, 246, 0.14), transparent 55%), var(--bg);
 }
 
@@ -198,7 +213,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
 
 /* ---------- CHAT VIEW ---------- */
 .chat-scroll {
-  flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: 16px 14px 18px; display: flex; flex-direction: column; gap: 13px;
 }
 .chat-empty {
@@ -392,7 +407,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
 
 /* ---------- SCROLLABLE PAGES (Agents/Clusters, Comms, Settings/Memory) ---------- */
 .page-scroll {
-  flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: 14px 14px 24px; display: flex; flex-direction: column; gap: 13px;
 }
 .section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -485,9 +500,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
 
 /* ---------- Bottom Navigation Bar (5 crisp tabs, 320px-safe) ---------- */
 .bottom-nav {
-  flex: 0 0 auto;
+  flex: 0 0 auto; flex-shrink: 0;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding: 5px max(6px, env(safe-area-inset-right, 0px)) calc(var(--safe-bottom) + 5px) max(6px, env(safe-area-inset-left, 0px));
+  padding: 5px max(6px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
   background: rgba(8, 11, 18, 0.96);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border-top: 1px solid var(--line);
