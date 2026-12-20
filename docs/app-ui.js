@@ -1,5 +1,5 @@
 /* Blackout v3 Mobile PWA — Multi-Chat IndexedDB, Memory, Agent Clusters, Tesla Maps, Comms & Auto Offline AI */
-const SW_CACHE_VERSION = "blackout-site-v7";
+const SW_CACHE_VERSION = "blackout-site-v8";
 const AGENTS_KEY = "blackout.agents.v1";
 const CLUSTERS_KEY = "blackout.clusters.v1";
 const SETTINGS_KEY = "blackout.pwa.settings.v1";
@@ -503,7 +503,7 @@ function updateTopBar() {
       $("topSub").textContent = ag.name + " · " + (loaded ? loaded.name : "Offline AI");
     }
   } else if (state.view === "maps") {
-    $("topTitle").textContent = "Tesla Offline Maps";
+    $("topTitle").textContent = "Blackout Maps";
     $("topSub").textContent = "100 Places · GPS & Sun Compass";
   } else if (state.view === "agents") {
     $("topTitle").textContent = state.agentsSeg === "clusters" ? "Agent Clusters" : "Agents";
@@ -579,10 +579,10 @@ async function refreshReadiness() {
     pill.classList.remove("hidden", "ready", "offline");
     if (offlineNow) {
       pill.classList.add("offline");
-      pillText.textContent = "Airplane Mode ✓";
+      pillText.textContent = "Offline Ready";
     } else {
       pill.classList.add("ready");
-      pillText.textContent = "Airplane Ready ✓";
+      pillText.textContent = "Ready ✓";
     }
   } else if (!state.modelsChecked) {
     // Still checking local storage for a cached model: show nothing yet (never flash "Preparing"/"Caching").
