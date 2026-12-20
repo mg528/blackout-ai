@@ -387,8 +387,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
 /* Bottom Navigation Bar */
 .bottom-nav {
   flex: 0 0 auto;
-  display: grid; grid-template-columns: repeat(5, 1fr);
-  padding: 6px 4px calc(var(--safe-bottom) + 6px);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(var(--safe-bottom) + 6px) max(8px, env(safe-area-inset-left, 0px));
+  overflow: hidden; width: 100%; max-width: 100vw;
   background: rgba(8, 11, 18, 0.96);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border-top: 1px solid var(--line);
@@ -397,9 +398,11 @@ input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
 .nav-tab {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   min-height: 46px; border: 0; background: transparent; color: var(--muted);
-  font-family: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer;
-  border-radius: 10px;
+  font-family: inherit; font-size: 10px; font-weight: 600; cursor: pointer;
+  border-radius: 10px; min-width: 0; padding: 0 1px; overflow: hidden;
 }
+.nav-tab span { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: 0; }
+@media (max-width: 340px) { .nav-tab { font-size: 9.5px; } }
 .nav-tab svg { width: 20px; height: 20px; }
 .nav-tab.active { color: var(--cyan); }
 .nav-tab.active svg { filter: drop-shadow(0 0 6px rgba(103, 232, 249, 0.5)); }
@@ -449,3 +452,38 @@ input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
 .route-stats > div { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 7px 8px; display: flex; flex-direction: column; gap: 2px; }
 .route-stats b { font-size: 14px; color: var(--cyan); }
 .route-stats span { font-size: 11px; color: var(--muted); }
+
+/* ---------- v3: Auto offline AI setup status bar ---------- */
+.setup-bar {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 14px 9px; border-bottom: 1px solid var(--line);
+  background: rgba(17, 24, 39, 0.92); font-size: 12.5px; font-weight: 600;
+}
+.setup-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.setup-row span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.setup-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); flex: 0 0 auto; }
+.setup-track { width: 100%; height: 3px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.setup-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--blue), var(--cyan)); transition: width 0.2s linear; }
+.setup-bar[data-state="preparing"] { color: #dbeafe; }
+.setup-bar[data-state="ready"] { color: #a7f3d0; background: rgba(52, 211, 153, 0.08); }
+.setup-bar[data-state="ready"] .setup-dot { background: var(--green); box-shadow: 0 0 8px rgba(52, 211, 153, 0.8); }
+.setup-bar[data-state="ready"] .setup-track { display: none; }
+.setup-bar[data-state="need"] { color: #fde68a; }
+.upgrade-head { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+
+/* ---------- v3: Maps Places & POIs rows (dark Blackout theme) ---------- */
+#placeList button, #placeList button.place, .place-list button {
+  -webkit-appearance: none; appearance: none;
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  width: 100%; text-align: left; padding: 9px 11px; border-radius: 10px;
+  background: rgba(17, 24, 39, 0.85); border: 1px solid var(--line); color: var(--text);
+  font-family: inherit; font-size: 13px; line-height: 1.3; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+#placeList button > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#placeList button .k { color: var(--muted); font-size: 11px; white-space: nowrap; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.04); border: 1px solid var(--line); }
+#placeList button .del { color: var(--muted); font-size: 13px; padding: 0 4px; }
+#placeList button:hover, #placeList button:focus-visible, #placeList button:active {
+  border-color: rgba(103, 232, 249, 0.55); background: rgba(103, 232, 249, 0.09); outline: none;
+}
+#placeList .note { color: var(--muted); font-size: 12px; padding: 6px 2px; }

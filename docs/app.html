@@ -39,17 +39,16 @@
     </div>
   </header>
 
+  <!-- Auto Offline AI setup status bar -->
+  <div class="setup-bar" id="setupBar" data-state="preparing" role="status" aria-live="polite">
+    <div class="setup-row"><span class="setup-dot"></span><span id="setupText">Preparing offline AI… · keep open a few seconds</span></div>
+    <div class="setup-track" id="setupTrack"><div class="setup-fill" id="setupFill"></div></div>
+  </div>
+
   <!-- Main Views -->
   <main class="views">
     <!-- 1. CHAT VIEW -->
     <section class="view active" id="view-chat" aria-label="Chat">
-      <div class="chat-banner" id="aiBanner">
-        <div class="chat-banner-text">
-          <strong id="aiBannerTitle">On-Device Offline AI</strong>
-          <span id="aiBannerSub">Download a compact model once to chat in Airplane Mode</span>
-        </div>
-        <button type="button" class="chat-banner-btn" id="aiBannerBtn">Get AI Model</button>
-      </div>
       <div class="chat-scroll" id="chatMessages"></div>
       <div class="composer">
         <textarea id="msgInput" rows="1" placeholder="Message Blackout…" aria-label="Message input"></textarea>
@@ -189,8 +188,8 @@
               <span class="badge warn" id="readyEngineBadge">Checking…</span>
             </div>
             <div class="ready-row">
-              <span>Offline AI Model Cached</span>
-              <span class="badge warn" id="readyModelBadge">Not downloaded</span>
+              <span>Built-in Offline AI</span>
+              <span class="badge warn" id="readyModelBadge">Checking…</span>
             </div>
           </div>
           <p id="readyHint">Open Blackout once while online on iPhone or Android until it shows Ready for Airplane Mode ✓.</p>
@@ -198,8 +197,8 @@
 
         <!-- On-Device Offline AI Models -->
         <div class="card">
-          <h3>On-Device Offline AI (Airplane Mode)</h3>
-          <p>Runs 100% locally in your phone via WebAssembly (llama.cpp). Download once on Wi-Fi, then chat with Airplane Mode on.</p>
+          <h3>Offline AI Brain</h3>
+          <p>The built-in AI sets itself up automatically the first time you open Blackout online. Want a bigger brain? Optional upgrades are below.</p>
           <div id="modelCards" style="display:flex;flex-direction:column;gap:9px"></div>
         </div>
 
