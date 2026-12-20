@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const SW_CACHE = "blackout-site-v5";
+  const SW_CACHE = "blackout-site-v6";
 
   function detectOS() {
     const ua = navigator.userAgent || "";
