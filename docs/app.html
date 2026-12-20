@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blackout — Offline AI &amp; Maps</title>
+<meta name="description" content="Blackout standalone mobile app: offline AI, 6 agents, persistent memory, and 100-place vector maps &amp; navigation.">
+<meta name="theme-color" content="#05070b">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Blackout">
+<link rel="stylesheet" href="./app-ui.css">
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand-row">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="16" cy="16" r="7.5" fill="currentColor"/>
+        <path d="M16 3a13 13 0 0 1 0 26" fill="none" stroke="#67e8f9" stroke-width="1.8"/>
+      </svg>
+      <div class="brand-titles">
+        <span class="brand-name" id="topTitle">BLACKOUT</span>
+        <span class="brand-sub" id="topSub">General · Offline Ready</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="offline-pill" id="airplanePill" title="Airplane Mode readiness">
+        <span class="dot"></span>
+        <span id="airplanePillText">Caching…</span>
+      </button>
+      <button type="button" class="icon-btn" id="newChatBtn" title="New chat" aria-label="New chat">＋</button>
+    </div>
+  </header>
+
+  <!-- Main Views -->
+  <main class="views">
+    <!-- 1. CHAT VIEW -->
+    <section class="view active" id="view-chat" aria-label="Chat">
+      <div class="chat-banner" id="aiBanner">
+        <div class="chat-banner-text">
+          <strong id="aiBannerTitle">On-Device Offline AI</strong>
+          <span id="aiBannerSub">Download a compact model once to chat in Airplane Mode</span>
+        </div>
+        <button type="button" class="chat-banner-btn" id="aiBannerBtn">Get AI Model</button>
+      </div>
+      <div class="chat-scroll" id="chatMessages"></div>
+      <div class="composer">
+        <textarea id="msgInput" rows="1" placeholder="Message Blackout…" aria-label="Message input"></textarea>
+        <button type="button" class="send-btn" id="sendBtn" aria-label="Send message">↑</button>
+      </div>
+    </section>
+
+    <!-- 2. MAPS & NAV VIEW -->
+    <section class="view" id="view-maps" aria-label="Offline Maps and Navigation">
+      <div class="maps-wrap">
+        <div class="map-stage">
+          <canvas id="mapCanvas"></canvas>
+          <div class="map-ctrls">
+            <button id="zoomInBtn" type="button" aria-label="Zoom in">+</button>
+            <button id="zoomOutBtn" type="button" aria-label="Zoom out">−</button>
+            <button id="worldBtn" type="button" aria-label="Show whole world" title="Whole world">◎</button>
+          </div>
+          <div class="map-legend" id="mapLegend">Offline vector map · drag to pan · tap to drop a pin</div>
+          <div class="pin-pop" id="pinPop">
+            <strong id="pinTitle">Dropped pin</strong>
+            <span class="co" id="pinCoords"></span>
+            <div class="acts">
+              <button class="secondary" id="pinFromBtn" type="button">Set Start</button>
+              <button class="primary" id="pinToBtn" type="button">Directions</button>
+              <button class="secondary" id="pinSaveBtn" type="button">Save POI</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="map-panel" id="mapPanel">
+          <div class="sheet-handle" id="sheetHandle" aria-label="Expand or collapse panel"><i></i></div>
+          <section>
+            <div class="dir-row">
+              <span class="lbl">From</span>
+              <input type="text" id="fromInput" placeholder="My location or a place" autocomplete="off">
+              <button class="mini" id="swapBtn" type="button" title="Swap" aria-label="Swap">⇅</button>
+              <div class="suggest hidden" id="fromSuggest"></div>
+            </div>
+            <div class="dir-row">
+              <span class="lbl">To</span>
+              <input type="text" id="toInput" placeholder="Where to? City, airport, or POI" autocomplete="off">
+              <button class="mini" id="clearRouteBtn" type="button" title="Clear route" aria-label="Clear route">✕</button>
+              <div class="suggest hidden" id="toSuggest"></div>
+            </div>
+            <div class="modes pills" id="modePills">
+              <button class="pill" data-mode="walking" type="button">🚶 Walk</button>
+              <button class="pill" data-mode="cycling" type="button">🚲 Bike</button>
+              <button class="pill active" data-mode="driving" type="button">🚗 Drive</button>
+              <button class="secondary" id="locateBtn" type="button" style="margin-left:auto;min-height:32px;padding:4px 9px;font-size:12px">📍 GPS</button>
+            </div>
+            <button class="primary" id="goBtn" type="button" style="width:100%">Get Directions</button>
+            <div class="gps-status" id="gpsStatus">GPS satellites work offline — no cell or Wi-Fi needed.</div>
+          </section>
+
+          <section id="routeSection" class="hidden">
+            <h3>Route</h3>
+            <div class="route-card" id="routeCard"></div>
+          </section>
+
+          <section>
+            <h3>Places &amp; POIs</h3>
+            <div class="pills" id="catPills">
+              <button class="pill active" data-cat="all" type="button">All</button>
+              <button class="pill" data-cat="city" type="button">Cities</button>
+              <button class="pill" data-cat="airport" type="button">Airports</button>
+              <button class="pill" data-cat="medical" type="button">Medical</button>
+              <button class="pill" data-cat="custom" type="button">My POIs</button>
+              <button class="pill" data-cat="recent" type="button">Recent</button>
+            </div>
+            <div class="place-list" id="placeList"></div>
+            <button class="secondary" id="addPoiBtn" type="button" style="width:100%">+ Add Custom POI</button>
+            <div class="note" id="mapsInfo"></div>
+          </section>
+
+          <section>
+            <h3>No-Satellite Sun Compass</h3>
+            <div class="sun-box">
+              <svg id="sunDial" viewBox="0 0 120 120" width="96" height="96" aria-label="Sun compass dial"></svg>
+              <div class="sun-info" id="sunInfo"></div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 3. AGENTS VIEW -->
+    <section class="view" id="view-agents" aria-label="Agents">
+      <div class="page-scroll">
+        <div class="section-title">
+          <h2>Agents</h2>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="secondary" id="importAgentBtn">Import</button>
+            <button type="button" class="primary" id="newAgentBtn">+ New</button>
+          </div>
+        </div>
+        <input type="file" id="importAgentFile" accept=".json,.blackout-agent.json" class="hidden">
+        <div class="agent-grid" id="agentList"></div>
+      </div>
+    </section>
+
+    <!-- 4. MEMORY VIEW -->
+    <section class="view" id="view-memory" aria-label="Local Memory">
+      <div class="page-scroll">
+        <div class="section-title">
+          <h2>Local Memory</h2>
+          <button type="button" class="danger" id="clearMemBtn">Clear All</button>
+        </div>
+        <div class="card">
+          <h3>Add a private fact</h3>
+          <p>Stored only on this device and automatically injected into your AI chats.</p>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="memInput" placeholder="e.g. Based in Colorado Springs, prefers concise answers">
+            <button type="button" class="primary" id="addMemBtn" style="flex:0 0 auto">Save</button>
+          </div>
+        </div>
+        <div class="mem-list" id="memList"></div>
+      </div>
+    </section>
+
+    <!-- 5. SETTINGS VIEW -->
+    <section class="view" id="view-settings" aria-label="Settings and Offline AI">
+      <div class="page-scroll">
+        <div class="section-title">
+          <h2>Settings &amp; Offline AI</h2>
+        </div>
+
+        <!-- Airplane Mode Readiness -->
+        <div class="card">
+          <h3>Airplane Mode Readiness</h3>
+          <div class="readiness-list">
+            <div class="ready-row">
+              <span>App &amp; 100-Place Offline Maps</span>
+              <span class="badge warn" id="readyAppBadge">Checking…</span>
+            </div>
+            <div class="ready-row">
+              <span>On-Device AI Runtime (WASM)</span>
+              <span class="badge warn" id="readyEngineBadge">Checking…</span>
+            </div>
+            <div class="ready-row">
+              <span>Offline AI Model Cached</span>
+              <span class="badge warn" id="readyModelBadge">Not downloaded</span>
+            </div>
+          </div>
+          <p id="readyHint">Open Blackout once while online on iPhone or Android until it shows Ready for Airplane Mode ✓.</p>
+        </div>
+
+        <!-- On-Device Offline AI Models -->
+        <div class="card">
+          <h3>On-Device Offline AI (Airplane Mode)</h3>
+          <p>Runs 100% locally in your phone via WebAssembly (llama.cpp). Download once on Wi-Fi, then chat with Airplane Mode on.</p>
+          <div id="modelCards" style="display:flex;flex-direction:column;gap:9px"></div>
+        </div>
+
+        <!-- Desktop LAN Connection -->
+        <div class="card">
+          <h3>Connect to Desktop Blackout (Wi-Fi)</h3>
+          <p>Optional: point your phone to your Mac/PC running <code>./run.sh --lan</code> to use larger desktop models at home.</p>
+          <div style="display:flex;gap:8px">
+            <input type="url" id="desktopUrlInput" placeholder="http://192.168.1.50:8080">
+            <button type="button" class="secondary" id="testDesktopBtn" style="flex:0 0 auto">Test</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+            <input type="checkbox" id="useDesktopToggle" style="width:auto">
+            <span>Prefer Desktop Blackout when reachable</span>
+          </label>
+          <div class="note" id="desktopStatus">Not configured — using on-device phone AI.</div>
+        </div>
+
+        <!-- Links & Reset -->
+        <div class="card">
+          <h3>More</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn-secondary" href="./index.html?site=1" style="text-decoration:none;flex:1 1 auto">Desktop Download Site</a>
+            <button type="button" class="danger" id="resetAppBtn" style="flex:1 1 auto">Reset Local Data</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav" aria-label="App navigation">
+    <button type="button" class="nav-tab active" data-view="chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Chat</span>
+    </button>
+    <button type="button" class="nav-tab" data-view="maps">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      <span>Maps</span>
+    </button>
+    <button type="button" class="nav-tab" data-view="agents">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+      <span>Agents</span>
+    </button>
+    <button type="button" class="nav-tab" data-view="memory">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Memory</span>
+    </button>
+    <button type="button" class="nav-tab" data-view="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Agent Modal -->
+<div class="modal" id="agentModal" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle">
+  <div class="modal-card">
+    <h3 id="agentModalTitle">New Agent</h3>
+    <div style="display:grid;grid-template-columns:72px 1fr;gap:8px">
+      <label class="field">Icon<input type="text" id="agentIconInput" value="✦" maxlength="4"></label>
+      <label class="field">Name<input type="text" id="agentNameInput" placeholder="e.g. Trail Medic"></label>
+    </div>
+    <label class="field">Short description<input type="text" id="agentDescInput" placeholder="What this agent specializes in"></label>
+    <label class="field">System instructions<textarea id="agentSystemInput" rows="5" placeholder="How should this agent behave?"></textarea></label>
+    <div class="modal-acts">
+      <button type="button" class="secondary" id="agentCancelBtn">Cancel</button>
+      <button type="button" class="primary" id="agentSaveBtn">Save Agent</button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom POI Modal -->
+<div class="modal" id="poiModal" role="dialog" aria-modal="true" aria-labelledby="poiModalTitle">
+  <div class="modal-card">
+    <h3 id="poiModalTitle">Save Custom POI</h3>
+    <label class="field">Name<input type="text" id="poiName" placeholder="e.g. Basecamp, Hospital, Shelter"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="field">Latitude<input type="number" step="any" id="poiLat"></label>
+      <label class="field">Longitude<input type="number" step="any" id="poiLon"></label>
+    </div>
+    <label class="field">Category
+      <select id="poiCat">
+        <option value="custom">My POI</option>
+        <option value="medical">Medical</option>
+        <option value="city">City / Town</option>
+        <option value="airport">Airport</option>
+      </select>
+    </label>
+    <div class="modal-acts">
+      <button type="button" class="secondary" id="poiCancelBtn">Cancel</button>
+      <button type="button" class="primary" id="poiSaveBtn">Save POI</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./maps-engine.js"></script>
+<script type="module" src="./app-ui.js"></script>
+</body>
+</html>
