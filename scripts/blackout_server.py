@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Blackout v2 (blackout-ai) — Zero-Dependency Local Companion Server.
+Blackout v3 (blackout-ai) — Zero-Dependency Local Companion Server.
 Pure Python 3 standard library. Zero external packages, zero telemetry, zero cloud calls.
 
 Serves ui/index.html, proxies /v1/* and /health (with full SSE streaming) to llama-server,
@@ -20,8 +20,10 @@ import base64
 import csv
 import email.parser
 import email.policy
+import glob as _glob
 import http.client
 import json
+import queue
 import math
 import mimetypes
 import os
@@ -32,6 +34,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -40,7 +43,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
 
-KIT_VERSION = "2.0.0"
+KIT_VERSION = "3.0.0"
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+from blackout_db import BlackoutDB
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
 TOOL_TIMEOUT_SEC = 10
 
@@ -799,6 +807,98 @@ def parse_multipart_file(content_type: str, body: bytes) -> tuple[str, bytes]:
     raise ValueError("No file field found in multipart upload.")
 
 
+
+# ---------------------------------------------------------------------------
+# Offline Comms SSE Event Bus & Optional Meshtastic / LoRa Bridge
+# ---------------------------------------------------------------------------
+class CommsEventBus:
+    """In-memory pub/sub for real-time LAN SSE updates (text, GPS pins, WebRTC signals)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._subscribers: set[queue.Queue[tuple[str, dict[str, Any]]]] = set()
+
+    def subscribe(self) -> queue.Queue[tuple[str, dict[str, Any]]]:
+        q: queue.Queue[tuple[str, dict[str, Any]]] = queue.Queue(maxsize=128)
+        with self._lock:
+            self._subscribers.add(q)
+        return q
+
+    def unsubscribe(self, q: queue.Queue[tuple[str, dict[str, Any]]]) -> None:
+        with self._lock:
+            self._subscribers.discard(q)
+
+    def publish(self, event: str, data: dict[str, Any]) -> None:
+        with self._lock:
+            subs = list(self._subscribers)
+        for q in subs:
+            try:
+                q.put_nowait((event, data))
+            except queue.Full:
+                try:
+                    q.get_nowait()
+                    q.put_nowait((event, data))
+                except Exception:
+                    pass
+
+
+def detect_meshtastic() -> dict[str, Any]:
+    """Detect local Meshtastic radio via USB serial or TCP :4403 without external deps."""
+    serial_devs: list[str] = []
+    for pat in ("/dev/ttyUSB*", "/dev/ttyACM*", "/dev/cu.usbserial*", "/dev/cu.usbmodem*"):
+        serial_devs.extend(sorted(_glob.glob(pat)))
+    tcp_ok = False
+    try:
+        with socket.create_connection(("127.0.0.1", 4403), timeout=0.2):
+            tcp_ok = True
+    except OSError:
+        tcp_ok = False
+
+    connected = bool(serial_devs or tcp_ok)
+    transport = "tcp:4403" if tcp_ok else (serial_devs[0] if serial_devs else "none")
+    status_text = (
+        f"Meshtastic bridge ready ({transport})"
+        if connected
+        else "No Meshtastic radio detected (plug USB LoRa node or run TCP bridge on :4403)"
+    )
+    return {
+        "connected": connected,
+        "transport": transport,
+        "devices": serial_devs,
+        "tcp_4403": tcp_ok,
+        "status_text": status_text,
+    }
+
+
+def send_meshtastic_text(text: str, channel: int = 0) -> dict[str, Any]:
+    """Attempt to relay a short text packet to a local Meshtastic bridge if present."""
+    clean = str(text or "").strip()[:220]
+    if not clean:
+        return {"ok": False, "error": "Message text is required."}
+    info = detect_meshtastic()
+    if not info["connected"]:
+        return {
+            "ok": False,
+            "connected": False,
+            "error": info["status_text"],
+            "meshtastic": info,
+        }
+    if info["tcp_4403"]:
+        try:
+            with socket.create_connection(("127.0.0.1", 4403), timeout=1.0) as sock:
+                payload = json.dumps({"type": "text", "channel": channel, "text": clean}).encode("utf-8") + b"\n"
+                sock.sendall(payload)
+            return {"ok": True, "connected": True, "transport": "tcp:4403", "sent": clean}
+        except OSError as exc:
+            return {"ok": False, "connected": False, "error": f"TCP :4403 relay failed: {exc}"}
+    return {
+        "ok": True,
+        "connected": True,
+        "transport": info["transport"],
+        "queued": True,
+        "note": f"USB serial device {info['transport']} detected. Run meshtastic CLI bridge on TCP :4403 for direct packet framing.",
+    }
+
 # ---------------------------------------------------------------------------
 # HTTP Server Handler
 # ---------------------------------------------------------------------------
@@ -808,6 +908,8 @@ class BlackoutServer(ThreadingHTTPServer):
 
     def __init__(self, server_address, RequestHandlerClass, config: dict[str, Any]):
         self.config = config
+        self.db = BlackoutDB(config["data_dir"] / "memory.db")
+        self.comms_bus = CommsEventBus()
         super().__init__(server_address, RequestHandlerClass)
 
 
@@ -826,6 +928,42 @@ class BlackoutHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(raw)
+
+    def _read_json(self) -> dict[str, Any]:
+        body = self._read_body()
+        if not body:
+            return {}
+        val = json.loads(body.decode("utf-8"))
+        if not isinstance(val, dict):
+            raise ValueError("Expected JSON object.")
+        return val
+
+    def _serve_comms_sse(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        self.close_connection = True
+        q = self.server.comms_bus.subscribe()
+        try:
+            init_payload = json.dumps({"ok": True, "ts": time.time()})
+            self.wfile.write(f"retry: 3000\nevent: connected\ndata: {init_payload}\n\n".encode("utf-8"))
+            self.wfile.flush()
+            while True:
+                try:
+                    event, data = q.get(timeout=20.0)
+                    raw = f"event: {event}\ndata: {json.dumps(data)}\n\n".encode("utf-8")
+                    self.wfile.write(raw)
+                    self.wfile.flush()
+                except queue.Empty:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            self.server.comms_bus.unsubscribe(q)
 
     def _read_body(self) -> bytes:
         length = int(self.headers.get("Content-Length", "0") or "0")
@@ -947,8 +1085,8 @@ class BlackoutHandler(BaseHTTPRequestHandler):
 
         if path == "/sw.js":
             sw_js = (
-                "const CACHE = 'blackout-v2-shell';\n"
-                "const ASSETS = ['/', '/manifest.json'];\n"
+                "const CACHE = 'blackout-v3-shell';\n"
+                "const ASSETS = ['/', '/manifest.json', '/app.css', '/world-data.js', '/maps.js', '/app.js'];\n"
                 "self.addEventListener('install', (e) => {\n"
                 "  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));\n"
                 "});\n"
@@ -1019,6 +1157,8 @@ class BlackoutHandler(BaseHTTPRequestHandler):
                     "piper": bool(shutil.which("piper")),
                     "pdftotext": bool(shutil.which("pdftotext")),
                     "gpsd": query_gpsd()["available"],
+                    "sqlite_fts5": True,
+                    "meshtastic": detect_meshtastic()["connected"],
                 },
             })
             return
@@ -1054,6 +1194,69 @@ class BlackoutHandler(BaseHTTPRequestHandler):
                 "maps_dir": str(self.server.config["maps_dir"]),
                 "maps": list_local_maps(self.server.config["maps_dir"]),
             })
+            return
+
+
+        # --- v3 Persistent Memory ---
+        if path == "/api/memory":
+            self._send_json(200, {"ok": True, "memories": self.server.db.list_memories()})
+            return
+
+        if path == "/api/memory/search":
+            qs = urllib.parse.parse_qs(parsed.query)
+            q_str = (qs.get("q", [""])[0]).strip()
+            self._send_json(200, {"ok": True, "query": q_str, "memories": self.server.db.search_memories(q_str)})
+            return
+
+        # --- v3 Multi-Chat History ---
+        if path == "/api/chats":
+            qs = urllib.parse.parse_qs(parsed.query)
+            q_str = (qs.get("q", [""])[0]).strip()
+            self._send_json(200, {"ok": True, "chats": self.server.db.list_chats(query=q_str)})
+            return
+
+        if path.startswith("/api/chats/"):
+            chat_id = urllib.parse.unquote(path[len("/api/chats/"):]).strip("/")
+            if "/" not in chat_id and chat_id:
+                chat = self.server.db.get_chat(chat_id)
+                if not chat:
+                    self._send_json(404, {"ok": False, "error": "Chat not found."})
+                    return
+                self._send_json(200, {"ok": True, "chat": chat})
+                return
+
+        # --- v3 Agent Clusters ---
+        if path == "/api/clusters":
+            self._send_json(200, {"ok": True, "clusters": self.server.db.list_clusters()})
+            return
+
+        if path.startswith("/api/clusters/"):
+            cid = urllib.parse.unquote(path[len("/api/clusters/"):]).strip("/")
+            if "/" not in cid and cid:
+                clu = self.server.db.get_cluster(cid)
+                if not clu:
+                    self._send_json(404, {"ok": False, "error": "Cluster not found."})
+                    return
+                self._send_json(200, {"ok": True, "cluster": clu})
+                return
+
+        # --- v3 Offline Comms & Location Sharing ---
+        if path == "/api/comms/messages":
+            qs = urllib.parse.parse_qs(parsed.query)
+            channel = (qs.get("channel", [""])[0]).strip() or None
+            self._send_json(200, {"ok": True, "messages": self.server.db.list_comms_messages(channel=channel)})
+            return
+
+        if path == "/api/comms/events":
+            self._serve_comms_sse()
+            return
+
+        if path == "/api/comms/locations":
+            self._send_json(200, {"ok": True, "locations": self.server.db.list_comms_locations()})
+            return
+
+        if path == "/api/comms/meshtastic":
+            self._send_json(200, {"ok": True, **detect_meshtastic()})
             return
 
         rel = path.lstrip("/") or "index.html"
@@ -1174,17 +1377,270 @@ class BlackoutHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"available": True, "ok": False, "error": str(exc)})
             return
 
+
+        # --- v3 Persistent Memory ---
+        if path == "/api/memory":
+            try:
+                p = self._read_json()
+                mem, deduped = self.server.db.add_memory(
+                    content=str(p.get("content", "")),
+                    category=str(p.get("category", "general")),
+                    source=str(p.get("source", "user")),
+                    pinned=bool(p.get("pinned", False)),
+                )
+                self._send_json(200 if deduped else 201, {"ok": True, "memory": mem, "deduped": deduped})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/memory/auto-extract":
+            try:
+                p = self._read_json()
+                added = self.server.db.auto_extract_memories(
+                    text=str(p.get("text", "")),
+                    source=str(p.get("source", "auto")),
+                )
+                self._send_json(200, {"ok": True, "added": added, "count": len(added)})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        # --- v3 Multi-Chat History ---
+        if path == "/api/chats":
+            try:
+                p = self._read_json()
+                chat = self.server.db.create_chat(
+                    title=str(p.get("title", "New Chat")),
+                    agent_id=str(p.get("agent_id", "general")),
+                    cluster_id=p.get("cluster_id"),
+                )
+                self._send_json(201, {"ok": True, "chat": chat})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path.startswith("/api/chats/") and path.endswith("/messages"):
+            chat_id = urllib.parse.unquote(path[len("/api/chats/"):-len("/messages")]).strip("/")
+            try:
+                p = self._read_json()
+                msg = self.server.db.add_message(
+                    chat_id=chat_id,
+                    role=str(p.get("role", "user")),
+                    content=str(p.get("content", "")),
+                    agent_name=p.get("agent_name"),
+                    meta=p.get("meta"),
+                )
+                if not msg:
+                    self._send_json(404, {"ok": False, "error": "Chat not found."})
+                    return
+                self._send_json(201, {"ok": True, "message": msg})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        # --- v3 Agent Clusters ---
+        if path == "/api/clusters":
+            try:
+                p = self._read_json()
+                clu = self.server.db.create_cluster(
+                    name=str(p.get("name", "")),
+                    agent_ids=p.get("agent_ids") or [],
+                    icon=str(p.get("icon", "✦")),
+                    description=str(p.get("description", "")),
+                    mode=str(p.get("mode", "sequential")),
+                )
+                self._send_json(201, {"ok": True, "cluster": clu})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        # --- v3 Offline Comms & Location Sharing ---
+        if path == "/api/comms/messages":
+            try:
+                p = self._read_json()
+                lat = float(p["lat"]) if p.get("lat") is not None else None
+                lon = float(p["lon"]) if p.get("lon") is not None else None
+                msg = self.server.db.add_comms_message(
+                    sender=str(p.get("sender", "Operator")),
+                    channel=str(p.get("channel", "general")),
+                    text=str(p.get("text", "")),
+                    lat=lat,
+                    lon=lon,
+                )
+                self.server.comms_bus.publish("message", msg)
+                if lat is not None and lon is not None:
+                    loc = self.server.db.upsert_comms_location(
+                        callsign=msg["sender"],
+                        lat=lat,
+                        lon=lon,
+                        note=msg["text"][:120],
+                    )
+                    self.server.comms_bus.publish("location", loc)
+                self._send_json(201, {"ok": True, "message": msg})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/comms/signal":
+            try:
+                p = self._read_json()
+                sig = {
+                    "from": str(p.get("from", "Operator"))[:48],
+                    "to": str(p.get("to", "*"))[:48],
+                    "type": str(p.get("type", "ping"))[:32],
+                    "payload": p.get("payload"),
+                    "ts": time.time(),
+                }
+                self.server.comms_bus.publish("signal", sig)
+                self._send_json(200, {"ok": True, "signal": sig})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/comms/locations":
+            try:
+                p = self._read_json()
+                loc = self.server.db.upsert_comms_location(
+                    callsign=str(p.get("callsign", "Operator")),
+                    lat=float(p["lat"]),
+                    lon=float(p["lon"]),
+                    accuracy=float(p["accuracy"]) if p.get("accuracy") is not None else None,
+                    note=str(p.get("note", "")),
+                    ts=p.get("ts"),
+                )
+                self.server.comms_bus.publish("location", loc)
+                self._send_json(200, {"ok": True, "location": loc})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/comms/meshtastic/send":
+            try:
+                p = self._read_json()
+                res = send_meshtastic_text(str(p.get("text", "")), int(p.get("channel", 0)))
+                self._send_json(200 if res.get("ok") else 400, res)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        self._send_json(404, {"error": f"Unknown endpoint: {path}"})
+
+    def do_PUT(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path.startswith("/api/memory/"):
+            mem_id = urllib.parse.unquote(path[len("/api/memory/"):]).strip("/")
+            try:
+                p = self._read_json()
+                mem = self.server.db.update_memory(
+                    mem_id,
+                    content=p["content"] if "content" in p else None,
+                    category=p["category"] if "category" in p else None,
+                    pinned=bool(p["pinned"]) if "pinned" in p else None,
+                )
+                if not mem:
+                    self._send_json(404, {"ok": False, "error": "Memory not found."})
+                    return
+                self._send_json(200, {"ok": True, "memory": mem})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path.startswith("/api/clusters/"):
+            cid = urllib.parse.unquote(path[len("/api/clusters/"):]).strip("/")
+            try:
+                p = self._read_json()
+                clu = self.server.db.update_cluster(
+                    cid,
+                    name=p.get("name"),
+                    agent_ids=p.get("agent_ids"),
+                    icon=p.get("icon"),
+                    description=p.get("description"),
+                    mode=p.get("mode"),
+                )
+                if not clu:
+                    self._send_json(404, {"ok": False, "error": "Cluster not found."})
+                    return
+                self._send_json(200, {"ok": True, "cluster": clu})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        self._send_json(404, {"error": f"Unknown endpoint: {path}"})
+
+    def do_PATCH(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path.startswith("/api/chats/"):
+            chat_id = urllib.parse.unquote(path[len("/api/chats/"):]).strip("/")
+            try:
+                p = self._read_json()
+                chat = self.server.db.update_chat(
+                    chat_id,
+                    title=p["title"] if "title" in p else None,
+                    pinned=bool(p["pinned"]) if "pinned" in p else None,
+                    agent_id=p["agent_id"] if "agent_id" in p else None,
+                    cluster_id=p["cluster_id"] if "cluster_id" in p else "__KEEP__",
+                )
+                if not chat:
+                    self._send_json(404, {"ok": False, "error": "Chat not found."})
+                    return
+                self._send_json(200, {"ok": True, "chat": chat})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path.startswith("/api/clusters/"):
+            self.do_PUT()
+            return
+
+        self._send_json(404, {"error": f"Unknown endpoint: {path}"})
+
+    def do_DELETE(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path.startswith("/api/memory/"):
+            mem_id = urllib.parse.unquote(path[len("/api/memory/"):]).strip("/")
+            ok = self.server.db.delete_memory(mem_id)
+            if not ok:
+                self._send_json(404, {"ok": False, "error": "Memory not found."})
+                return
+            self._send_json(200, {"ok": True, "deleted": mem_id})
+            return
+
+        if path.startswith("/api/chats/"):
+            chat_id = urllib.parse.unquote(path[len("/api/chats/"):]).strip("/")
+            ok = self.server.db.delete_chat(chat_id)
+            if not ok:
+                self._send_json(404, {"ok": False, "error": "Chat not found."})
+                return
+            self._send_json(200, {"ok": True, "deleted": chat_id})
+            return
+
+        if path.startswith("/api/clusters/"):
+            cid = urllib.parse.unquote(path[len("/api/clusters/"):]).strip("/")
+            ok, msg = self.server.db.delete_cluster(cid)
+            if not ok:
+                self._send_json(400, {"ok": False, "error": msg})
+                return
+            self._send_json(200, {"ok": True, "deleted": cid})
+            return
+
         self._send_json(404, {"error": f"Unknown endpoint: {path}"})
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Blackout v2 local companion server (pure Python 3 stdlib).")
+    parser = argparse.ArgumentParser(description="Blackout v3 local companion server (pure Python 3 stdlib).")
     parser.add_argument("--host", default="127.0.0.1", help="Host to bind (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8080, help="Port to bind (default: 8080)")
     parser.add_argument("--llama-url", default="http://127.0.0.1:8081", help="Upstream llama-server URL")
     parser.add_argument("--ui-dir", default="ui", help="Path to ui/ directory")
     parser.add_argument("--workspace-dir", default="workspace", help="Sandboxed agent workspace directory")
     parser.add_argument("--maps-dir", default="maps", help="Offline maps directory")
+    parser.add_argument("--data-dir", default="data", help="Persistent SQLite data directory")
     parser.add_argument("--model-name", default="Local Model", help="Active model display name")
     parser.add_argument("--vision", action="store_true", help="Indicate active model supports vision/images")
     parser.add_argument("--lan", action="store_true", help="Enable LAN / Hotspot mode (binds 0.0.0.0)")
@@ -1207,6 +1663,8 @@ def main() -> None:
     ws_dir.mkdir(parents=True, exist_ok=True)
     maps_dir = Path(args.maps_dir).resolve()
     maps_dir.mkdir(parents=True, exist_ok=True)
+    data_dir = Path(args.data_dir).resolve()
+    data_dir.mkdir(parents=True, exist_ok=True)
 
     config = {
         "host": host,
@@ -1217,6 +1675,7 @@ def main() -> None:
         "ui_dir": Path(args.ui_dir).resolve(),
         "workspace_dir": ws_dir,
         "maps_dir": maps_dir,
+        "data_dir": data_dir,
         "model_name": args.model_name,
         "vision": args.vision,
         "verbose": args.verbose,

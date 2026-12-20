@@ -20,3 +20,6 @@ __pycache__/
 
 # Offline USB bundles
 offline-bundle*/
+
+# Persistent local SQLite memory & chat database
+data/

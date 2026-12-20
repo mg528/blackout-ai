@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 EXCLUDE_FILES = {"MANIFEST.sha256", "MANIFEST.sha256.sig", ".DS_Store"}
-EXCLUDE_DIRS = {".git", "__pycache__", "bin", "workspace", "maps"}
+EXCLUDE_DIRS = {".git", "__pycache__", "bin", "workspace", "maps", "data"}
 EXCLUDE_EXTS = {".gguf", ".part", ".key", ".pem", ".pmtiles", ".mbtiles"}
 
 
