@@ -1,5 +1,5 @@
 /* Blackout v3 Mobile PWA — Multi-Chat IndexedDB, Memory, Agent Clusters, Tesla Maps, Comms & Auto Offline AI */
-const SW_CACHE_VERSION = "blackout-site-v11";
+const SW_CACHE_VERSION = "blackout-site-v12";
 const AGENTS_KEY = "blackout.agents.v1";
 const CLUSTERS_KEY = "blackout.clusters.v1";
 const SETTINGS_KEY = "blackout.pwa.settings.v1";
@@ -639,9 +639,11 @@ function withEngine(fn) {
   return run;
 }
 const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") || (/Mac/i.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
+// Force CPU WASM (n_gpu_layers: 0 sets noWebGPU: true in wllama 4.1) because mobile/Android
+// Adreno & Mali WebGPU shaders corrupt quantized GGUF matmuls into random token gibberish.
 const LOAD_PARAMS = IS_MOBILE
-  ? { useCache: true, n_ctx: 1024, n_batch: 128, n_threads: 1, embeddings: false }
-  : { useCache: true, n_ctx: 2048, n_batch: 256, n_threads: 1, embeddings: false };
+  ? { useCache: true, n_ctx: 1024, n_batch: 128, n_threads: 1, n_gpu_layers: 0, token_embd_on_gpu: false, embeddings: false }
+  : { useCache: true, n_ctx: 2048, n_batch: 256, n_threads: 1, n_gpu_layers: 0, token_embd_on_gpu: false, embeddings: false };
 function modelByUrl(url) { return OFFLINE_MODELS.find((m) => m.url === url) || null; }
 
 async function ensureWllama() {
@@ -1011,7 +1013,14 @@ async function generateLocal(messages, temp, outMsg, signal, lastBubble) {
   // kvClear is not exposed by wllama 4.1; cache_prompt:false forces a fresh prompt eval each turn,
   // so multi-turn KV state never carries over or overflows between turns.
   const stream = await w.createChatCompletion({
-    messages, stream: true, nPredict: IS_MOBILE ? 320 : 512, sampling: { temp, top_p: 0.9 }, cache_prompt: false, signal
+    messages,
+    stream: true,
+    max_tokens: IS_MOBILE ? 320 : 512,
+    temperature: temp,
+    top_p: 0.9,
+    repeat_penalty: 1.1,
+    cache_prompt: false,
+    abortSignal: signal
   });
   for await (const chunk of stream) {
     if (signal.aborted) break;
